@@ -1,0 +1,23 @@
+# Hot-reload dev environment: docker compose -f docker-compose.dev.yml up
+# Vite (5173) proxies /api to the API server on 8080.
+services:
+  dev:
+    image: node:20-alpine
+    working_dir: /app
+    command: sh -c "npm ci && npm run dev"
+    ports:
+      - "5173:5173"
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - PORT=8080
+      - DATA_DIR=/data
+      - VITE_API_TARGET=http://localhost:8080
+    volumes:
+      - .:/app
+      - dev-node-modules:/app/node_modules
+      - pata-dev-data:/data
+volumes:
+  dev-node-modules:
+  pata-dev-data:

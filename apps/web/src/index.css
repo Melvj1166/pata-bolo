@@ -1,0 +1,166 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  background: #0b1220;
+  color: #e6edf7;
+  font-family: Inter, "Noto Sans Devanagari", "Noto Sans Tamil", "Noto Sans Malayalam", system-ui, sans-serif;
+  font-size: 16px;
+}
+
+/* Plain dark background so markers, circle and pins still read when OSM tiles fail. */
+.leaflet-container {
+  background: #0b1220;
+  font-family: inherit;
+}
+.leaflet-tile-pane {
+  /* Dark "ops" rendering of the light OSM tiles. */
+  filter: invert(1) hue-rotate(180deg) brightness(0.85) contrast(0.9) saturate(0.6);
+}
+.leaflet-control-attribution {
+  background: rgba(17, 26, 46, 0.85) !important;
+  color: #8fa0bf !important;
+}
+.leaflet-control-attribution a {
+  color: #93b4f5 !important;
+}
+.leaflet-tooltip.caller-tip {
+  background: #1a0f14;
+  border: 1px solid #ef4444;
+  color: #e6edf7;
+  font-size: 13px;
+  font-weight: 600;
+}
+.leaflet-tooltip.caller-tip::before {
+  border-top-color: #ef4444;
+}
+
+/* Landmark markers (divIcon) */
+.lm-icon {
+  transition: opacity 500ms ease;
+}
+.lm-icon .lm-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transform: translate(-7px, -7px);
+}
+.lm-icon .lm-dot {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: 9999px;
+  background: #e6edf7;
+  border: 2px solid #0b1220;
+  flex: none;
+}
+.lm-icon .lm-label {
+  background: rgba(17, 26, 46, 0.92);
+  border: 1px solid #1e2a44;
+  border-radius: 6px;
+  padding: 2px 6px;
+  font-size: 12px;
+  line-height: 1.3;
+  color: #e6edf7;
+}
+.lm-icon.lm-residence .lm-dot {
+  background: #8fa0bf;
+}
+.lm-icon.lm-candidate .lm-dot {
+  background: #f59e0b;
+}
+.lm-icon.lm-candidate .lm-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 3px solid #f59e0b;
+  animation: pb-pulse 1.4s ease-out infinite;
+}
+.lm-icon.lm-candidate .lm-label {
+  border-color: #f59e0b;
+}
+.lm-icon.lm-greyed {
+  opacity: 0.35;
+}
+@keyframes pb-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+/* Pins */
+.pin-icon .pin {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  border-radius: 50% 50% 50% 0;
+  transform: translate(0, 0) rotate(-45deg);
+  border: 3px solid #e6edf7;
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  transition: background 500ms ease;
+}
+.pin-icon .pin::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  left: 7px;
+  top: 7px;
+  background: #e6edf7;
+  border-radius: 9999px;
+}
+.pin-blue .pin {
+  background: #3b82f6;
+}
+.pin-green .pin {
+  background: #22c55e;
+}
+.pin-amb .pin {
+  background: #ef4444;
+}
+.pin-gps .pin {
+  background: #ef4444;
+}
+
+.rec-dot {
+  animation: pb-rec 1s ease-in-out infinite;
+}
+@keyframes pb-rec {
+  50% {
+    opacity: 0.25;
+  }
+}
+
+.toast-in {
+  animation: pb-toast 300ms ease-out;
+}
+@keyframes pb-toast {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+.turn-in {
+  animation: pb-toast 400ms ease-out;
+}
+
+.caret::after {
+  content: "|";
+  animation: pb-rec 0.8s step-end infinite;
+}

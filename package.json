@@ -1,0 +1,22 @@
+{
+  "name": "pata-bolo",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Pata Bolo: voice AI for India's 108/112 emergency call-takers",
+  "workspaces": ["apps/*", "packages/*"],
+  "scripts": {
+    "build": "npm run build -w @pata/core && npm run build -w @pata/server && npm run build -w @pata/web",
+    "test": "npm test -w @pata/core",
+    "dev": "npm run build -w @pata/core && concurrently -k -n server,web \"npm run dev -w @pata/server\" \"npm run dev -w @pata/web\"",
+    "start": "node apps/server/dist/index.js",
+    "lint": "npm run lint -w @pata/core && npm run lint -w @pata/server && npm run lint -w @pata/web",
+    "e2e": "npm --prefix e2e test"
+  },
+  "devDependencies": {
+    "@types/node": "^20.14.0",
+    "concurrently": "^9.0.1",
+    "typescript": "^5.6.3",
+    "vitest": "^2.1.4"
+  },
+  "engines": { "node": ">=20" }
+}

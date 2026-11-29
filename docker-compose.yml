@@ -1,0 +1,17 @@
+services:
+  app:
+    build:
+      context: .
+      target: runtime
+    image: pata-bolo:latest
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    volumes:
+      - pata-data:/data
+    restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+volumes:
+  pata-data:
