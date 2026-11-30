@@ -1,6 +1,6 @@
 import type { Extraction, LandmarkKind, Scenario } from "./types";
 import { normalize, tokenize } from "./normalize";
-import { findAlias, isNonLatin, similarity } from "./match";
+import { findAlias, findFuzzyNative, isNonLatin, similarity } from "./match";
 import { KIND_WORDS, RELATION_WORDS } from "./seed/lexicon";
 
 type Relation = Extraction["relations"][number];
@@ -28,6 +28,18 @@ export function extractRules(input: string, scenario: Scenario): Extraction {
       text = tokens.join(" ");
     }
     break;
+  }
+  // 1b. Fuzzy fallback for native-script spellings not in the names list; the
+  // matched tokens are removed the same way.
+  if (villageId === null) {
+    for (const name of scenario.village.names) {
+      const m = findFuzzyNative(tokens, name);
+      if (!m) continue;
+      villageId = scenario.village.id;
+      tokens = tokens.filter((_, i) => i < m.start || i >= m.end);
+      text = tokens.join(" ");
+      break;
+    }
   }
 
   const consumed = new Set<number>();

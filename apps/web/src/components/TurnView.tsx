@@ -28,9 +28,9 @@ export default function TurnView({ turn, scenario, showNative, onEdit }: Props) 
   };
 
   return (
-    <li data-testid="transcript-turn" data-kind={turn.kind} className="turn-in rounded-lg border border-line bg-bg/50 p-3">
+    <li data-testid="transcript-turn" data-kind={turn.kind} className="turn-in rounded-lg px-3 py-2.5 transition-colors duration-300 hover:bg-bg/50">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[18px] leading-relaxed text-ink">
+        <p lang={scripted && !showNative ? "en" : scenario.lang} className="text-[18px] leading-relaxed text-ink">
           {parts.map((p, i) => {
             if (editing && editing.index === i) {
               return (
@@ -71,12 +71,14 @@ export default function TurnView({ turn, scenario, showNative, onEdit }: Props) 
         </p>
         <span
           data-testid="turn-source"
-          className="shrink-0 rounded border border-line px-1.5 py-0.5 text-[10px] uppercase tracking-wide text-muted"
+          className="mt-1.5 shrink-0 text-[10px] uppercase tracking-[0.12em] text-muted/50"
         >
           {turn.ex.source === "llm" ? "LLM" : "rules"}
         </span>
       </div>
-      <p className="mt-1 text-sm text-muted">{turn.ex.translationEn ?? "English translation needs LLM mode"}</p>
+      <p className="mt-0.5 text-sm text-muted">
+        {turn.kind === "confirm" && !turn.ex.translationEn ? "Caller says yes" : (turn.ex.translationEn ?? "English translation needs LLM mode")}
+      </p>
     </li>
   );
 }

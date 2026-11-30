@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
-import { extractRules, type Extraction, type Scenario } from "@pata/core";
+import { extractRules, normalize, similarity, tokenize, type Extraction, type Scenario } from "@pata/core";
 
 const ollamaUrl = (): string => (process.env.OLLAMA_URL ?? "").trim().replace(/\/$/, "");
 
@@ -83,6 +83,49 @@ function systemPrompt(s: Scenario): string {
   ].join("\n");
 }
 
+/**
+ * The LLM may only add a village the rules missed if some token (or its start)
+ * loosely resembles one of the village names (similarity >= 0.5), e.g. a
+ * misheard "புதர்மறை". qwen2.5:7b otherwise invents the village from "mandir".
+ */
+function mentionsVillageLoosely(text: string, scenario: Scenario): boolean {
+  const tokens = tokenize(normalize(text));
+  return scenario.village.names.some((raw) => {
+    const name = normalize(raw).replace(/ /g, "");
+    return tokens.some((t, i) => {
+      const win = t + (tokens[i + 1] ?? "");
+      return [t, t.slice(0, name.length), win.slice(0, name.length)].some((w) => similarity(w, name) >= 0.5);
+    });
+  });
+}
+
+const union = <T>(a: T[], b: T[]): T[] => [...new Set([...a, ...b])];
+
+/**
+ * Union of the rules extraction and a validated LLM extraction: the LLM can only
+ * add clues, never remove what the rules found. source is "llm" only when the
+ * LLM added something.
+ */
+export function mergeExtractions(rules: Extraction, llm: Extraction): Extraction {
+  const merged: Extraction = {
+    villageId: rules.villageId ?? llm.villageId,
+    kindsMentioned: union(rules.kindsMentioned, llm.kindsMentioned),
+    instanceIds: union(rules.instanceIds, llm.instanceIds),
+    relations: union(rules.relations, llm.relations),
+    unclearWords: union(rules.unclearWords, llm.unclearWords),
+    translationEn: llm.translationEn ?? rules.translationEn,
+    source: "rules",
+  };
+  const added =
+    merged.villageId !== rules.villageId ||
+    merged.kindsMentioned.length > rules.kindsMentioned.length ||
+    merged.instanceIds.length > rules.instanceIds.length ||
+    merged.relations.length > rules.relations.length ||
+    merged.unclearWords.length > rules.unclearWords.length ||
+    merged.translationEn !== rules.translationEn;
+  return { ...merged, source: added ? "llm" : "rules" };
+}
+
 export async function understand(text: string, scenario: Scenario): Promise<Extraction> {
   const rules = extractRules(text, scenario);
   // Scripted turns always use rules so the demo stays deterministic.
@@ -92,13 +135,19 @@ export async function understand(text: string, scenario: Scenario): Promise<Extr
     const raw = ollamaUrl() ? await callOllama(sys, text) : await callAnthropic(sys, text);
     const json = raw.slice(raw.indexOf("{"), raw.lastIndexOf("}") + 1);
     const parsed = ExtractionSchema.parse(JSON.parse(json));
-    const ids = new Set(scenario.landmarks.map((l) => l.id));
-    return {
+    // Ids the LLM may add: not the residence (it must be identified by its feature,
+    // e.g. "green door"; a 7B model tags any "house" as the target) and not an
+    // anchor instance (qwen2.5:7b picks one from a bare "mandir"; the rules and the
+    // scoring decide which temple/church is meant).
+    const ids = new Set(
+      scenario.landmarks.filter((l) => l.kind !== "residence" && l.kind !== scenario.anchorKind).map((l) => l.id),
+    );
+    return mergeExtractions(rules, {
       ...parsed,
-      villageId: parsed.villageId === scenario.village.id ? parsed.villageId : null,
+      villageId: parsed.villageId === scenario.village.id && mentionsVillageLoosely(text, scenario) ? parsed.villageId : null,
       instanceIds: parsed.instanceIds.filter((i) => ids.has(i)),
       source: "llm",
-    };
+    });
   } catch (e) {
     if (process.env.LLM_DEBUG) console.error("llm fallback:", e);
     return rules;

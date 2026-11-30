@@ -26,3 +26,16 @@ export function mmss(ms: number): string {
 export function capitalise(s: string): string {
   return s.charAt(0).toUpperCase() + s.slice(1);
 }
+
+/** BCP-47 codes for the browser speech recogniser (same as TTS). */
+export const SPEECH_LANG: Record<Lang, string> = TTS_LANG;
+
+/** Short spoken-language name for status lines. */
+export const LANG_NAME: Record<Lang, string> = { hi: "Hindi", ta: "Tamil", ml: "Malayalam", en: "English" };
+
+/** Fictional, masked caller numbers for the incoming-call card. */
+export const CALLER_LINE: Record<Scenario["id"], string> = {
+  A: "+91 98••• ••417",
+  B: "+91 94••• ••082",
+  C: "+91 70••• ••659",
+};

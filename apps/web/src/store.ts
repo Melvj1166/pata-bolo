@@ -27,9 +27,26 @@ interface Replay {
   callerConfirmed: boolean;
 }
 
-/** Recompute CallState from scratch by folding applyTurn over all displayed turns. */
-export function replay(scenario: Scenario, turns: DisplayTurn[]): Replay {
+/**
+ * Recompute CallState from scratch by folding applyTurn over all displayed turns.
+ * `manualVillage` (call-taker set the village by hand) is folded in first as a
+ * synthetic village-only extraction; it is not a transcript turn.
+ */
+export function replay(scenario: Scenario, turns: DisplayTurn[], manualVillage = false): Replay {
   let state = initialCallState(scenario.id);
+  const firstOk = turns.find((t) => t.kind === "ok");
+  if (manualVillage && firstOk) {
+    const ex: Extraction = {
+      villageId: scenario.village.id,
+      kindsMentioned: [],
+      instanceIds: [],
+      relations: [],
+      unclearWords: [],
+      translationEn: null,
+      source: "rules",
+    };
+    state = { ...applyTurn(state, ex, scenario, firstOk.at), turnsText: [] };
+  }
   let callerConfirmed = false;
   for (const t of turns) {
     if (t.kind === "confirm") {
@@ -55,8 +72,12 @@ interface StoreState {
   callerConfirmed: boolean;
   dispatched: boolean;
   manualPin: LatLng | null;
+  /** Call-taker set the village by hand ("Village not heard" chip). */
+  manualVillage: boolean;
   demoIndex: number;
   showNative: boolean;
+  /** ms timestamp when the call-taker answered the incoming call; null while ringing. */
+  answeredAt: number | null;
   toasts: Toast[];
 
   setConfig: (c: AppConfig) => void;
@@ -68,10 +89,12 @@ interface StoreState {
   addTurn: (text: string, ex: Extraction, scriptIndex: number | null) => "empty" | "confirm" | "ok";
   replaceTurn: (id: number, text: string, ex: Extraction) => void;
   advanceDemo: () => void;
+  answer: () => void;
   setShowNative: (v: boolean) => void;
   setManualPin: (p: LatLng | null) => void;
+  setManualVillage: (v: boolean) => void;
   setDispatched: (v: boolean) => void;
-  toast: (message: string, tone?: Toast["tone"]) => void;
+  toast: (message: string, tone?: Toast["tone"], ms?: number) => void;
   dismissToast: (id: number) => void;
 }
 
@@ -88,8 +111,10 @@ export const useStore = create<StoreState>((set, get) => ({
   callerConfirmed: false,
   dispatched: false,
   manualPin: null,
+  manualVillage: false,
   demoIndex: 0,
   showNative: false,
+  answeredAt: null,
   toasts: [],
 
   setConfig: (config) => set({ config, configLoaded: true }),
@@ -106,7 +131,9 @@ export const useStore = create<StoreState>((set, get) => ({
       callerConfirmed: false,
       dispatched: false,
       manualPin: null,
+      manualVillage: false,
       demoIndex: 0,
+      answeredAt: null,
     });
   },
 
@@ -115,7 +142,7 @@ export const useStore = create<StoreState>((set, get) => ({
     if (kind === "empty") return kind;
     const turn: DisplayTurn = { id: nextId++, text, ex, at: Date.now(), kind, scriptIndex };
     const turns = [...get().turns, turn];
-    const r = replay(get().scenario(), turns);
+    const r = replay(get().scenario(), turns, get().manualVillage);
     set({
       turns,
       call: r.state,
@@ -131,19 +158,26 @@ export const useStore = create<StoreState>((set, get) => ({
       .turns.map((t) => (t.id === id ? { ...t, text, ex, scriptIndex: null, kind: kind === "confirm" ? kind : "ok" } : t))
       // An edit that leaves nothing usable removes the turn.
       .filter((t) => !(t.id === id && kind === "empty"));
-    const r = replay(get().scenario(), turns as DisplayTurn[]);
+    const r = replay(get().scenario(), turns as DisplayTurn[], get().manualVillage);
     set({ turns: turns as DisplayTurn[], call: r.state, callerConfirmed: r.callerConfirmed, manualPin: null });
   },
 
   advanceDemo: () => set({ demoIndex: get().demoIndex + 1 }),
+  answer: () => {
+    if (get().answeredAt === null) set({ answeredAt: Date.now() });
+  },
   setShowNative: (showNative) => set({ showNative }),
   setManualPin: (manualPin) => set({ manualPin }),
+  setManualVillage: (manualVillage) => {
+    const r = replay(get().scenario(), get().turns, manualVillage);
+    set({ manualVillage, call: r.state, callerConfirmed: r.callerConfirmed });
+  },
   setDispatched: (dispatched) => set({ dispatched }),
 
-  toast: (message, tone = "info") => {
+  toast: (message, tone = "info", ms = 4000) => {
     const id = nextId++;
     set({ toasts: [...get().toasts, { id, message, tone }] });
-    setTimeout(() => get().dismissToast(id), 4000);
+    setTimeout(() => get().dismissToast(id), ms);
   },
   dismissToast: (id) => set({ toasts: get().toasts.filter((t) => t.id !== id) }),
 }));

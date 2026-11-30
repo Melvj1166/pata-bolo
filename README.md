@@ -30,6 +30,14 @@ npm run dev     # API on :8080, Vite on :5173
 npm start       # serve the built app on :8080
 ```
 
+## Voice input (voice-first)
+
+On the console you play the caller. Click **Answer** (or press Space), then press **Space** (or tap the mic) and read the caller's line aloud. Live captions appear under "Hearing…". The turn is sent after about 1.5 s of silence, or when you press Space or tap the mic again. Browser voice uses the Web Speech API in **Chrome or Edge** (no key needed; Chrome uses Google's online speech service). In other browsers the console shows "Voice needs Chrome/Edge; use typing". With `WISPR_API_KEY` set, Wispr Flow push-to-talk becomes the default engine. The "Type instead" box still accepts typing and Wispr Flow desktop dictation.
+
+- **Practice script**: press **P** (or "Practice script") on the console for a teleprompter of the caller's lines in native script, roman and English, plus off-script variants. The next line to read is highlighted.
+- **CALL_SCRIPTS.md**: the full call scripts for scenarios A/B/C, with the question and confidence to expect after each line, off-script variants and what the system should do with them, and tips for speaking.
+- Shortcuts: Space mic (or Answer), N next scripted line, P practice script, R reset, D dispatch, V driver view, 1/2/3 switch scenario. "Demo tools" holds Play next / Show native / Reset.
+
 ## Layout
 
 - `packages/core`: pure TypeScript (types, seed scenarios, lexicon, rule extractor, scoring, haversine), shared by web and server.

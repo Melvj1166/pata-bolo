@@ -164,3 +164,236 @@ body {
   content: "|";
   animation: pb-rec 0.8s step-end infinite;
 }
+
+/* ---------- Shared controls ---------- */
+.kbd {
+  display: inline-block;
+  min-width: 1.4em;
+  border-radius: 4px;
+  background: rgba(143, 160, 191, 0.14);
+  padding: 0 0.35em;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.6;
+  text-align: center;
+  color: inherit;
+  opacity: 0.85;
+}
+.btn-quiet {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.4rem 0.75rem;
+  font-size: 0.875rem;
+  color: #8fa0bf;
+  transition: background-color 300ms ease, color 300ms ease;
+}
+.btn-quiet:hover {
+  background: rgba(30, 42, 68, 0.7);
+  color: #e6edf7;
+}
+.btn-quiet:focus-visible,
+.mic:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+/* ---------- Voice ---------- */
+.mic-live::before,
+.mic-live::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  border: 2px solid rgba(239, 68, 68, 0.55);
+  animation: pb-mic 1.8s ease-out infinite;
+  pointer-events: none;
+}
+.mic-live::after {
+  animation-delay: 0.9s;
+}
+@keyframes pb-mic {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.7);
+    opacity: 0;
+  }
+}
+.mic-spin {
+  animation: pb-spin 0.9s linear infinite;
+}
+@keyframes pb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.live-dot {
+  animation: pb-rec 2s ease-in-out infinite;
+}
+
+/* ---------- Incoming call ---------- */
+.incoming-bg {
+  background: radial-gradient(ellipse 60% 55% at 50% 42%, rgba(34, 197, 94, 0.07), transparent 70%);
+}
+.ring-wave {
+  position: absolute;
+  inset: 28px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(34, 197, 94, 0.45);
+  animation: pb-ring 3s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+}
+.ring-wave-2 {
+  animation-delay: 1s;
+}
+.ring-wave-3 {
+  animation-delay: 2s;
+}
+@keyframes pb-ring {
+  0% {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+.ring-core {
+  animation: pb-breathe 3s ease-in-out infinite;
+}
+@keyframes pb-breathe {
+  50% {
+    transform: scale(1.05);
+  }
+}
+
+.console-in {
+  animation: pb-fade 500ms ease-out;
+}
+@keyframes pb-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+/* ---------- Practice drawer ---------- */
+.practice-drawer {
+  transition: transform 400ms cubic-bezier(0.2, 0.8, 0.2, 1), opacity 300ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-live::before,
+  .mic-live::after,
+  .ring-wave,
+  .ring-core,
+  .live-dot,
+  .lm-icon.lm-candidate .lm-dot::after {
+    animation: none;
+  }
+}
+
+/* ---------- Home hero illustration ---------- */
+/* Base styles are the final frame (used as-is under reduced motion). */
+.pv-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  transform: scale(0.17);
+}
+.pv-pin {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.pv-word {
+  border-radius: 4px;
+  box-decoration-break: clone;
+  color: #e6edf7;
+  background: rgba(59, 130, 246, 0.16);
+}
+.pv-ping {
+  transform-box: fill-box;
+  transform-origin: center;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .pv-scene {
+    animation: pv-scene 11s ease-in-out infinite;
+  }
+  .pv-ring {
+    animation: pv-ring 11s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+  .pv-word.pv-s1 { animation: pv-w1 11s ease-out infinite; }
+  .pv-word.pv-s2 { animation: pv-w2 11s ease-out infinite; }
+  .pv-word.pv-s3 { animation: pv-w3 11s ease-out infinite; }
+  .pv-in.pv-s1 { animation: pv-l1 11s ease-out infinite; }
+  .pv-in.pv-s2 { animation: pv-l2 11s ease-out infinite; }
+  .pv-in.pv-s3 { animation: pv-l3 11s ease-out infinite; }
+  .pv-pin { animation: pv-drop 11s ease-out infinite; }
+  .pv-confirm {
+    animation: pv-confirm 11s ease-out infinite;
+  }
+  .pv-ping {
+    animation: pv-ping 2.4s ease-out infinite;
+  }
+}
+
+@keyframes pv-scene {
+  0% { opacity: 0; }
+  3%, 94% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes pv-ring {
+  0%, 10% { transform: scale(1); }
+  20%, 34% { transform: scale(0.72); }
+  44%, 54% { transform: scale(0.42); }
+  64%, 100% { transform: scale(0.17); }
+}
+@keyframes pv-w1 {
+  0%, 12% { color: #8fa0bf; background-color: transparent; }
+  18%, 100% { color: #e6edf7; background-color: rgba(59, 130, 246, 0.16); }
+}
+@keyframes pv-l1 {
+  0%, 12% { opacity: 0; transform: translateY(4px); }
+  18%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pv-w2 {
+  0%, 32% { color: #8fa0bf; background-color: transparent; }
+  38%, 100% { color: #e6edf7; background-color: rgba(59, 130, 246, 0.16); }
+}
+@keyframes pv-l2 {
+  0%, 32% { opacity: 0; transform: translateY(4px); }
+  38%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pv-w3 {
+  0%, 52% { color: #8fa0bf; background-color: transparent; }
+  58%, 100% { color: #e6edf7; background-color: rgba(59, 130, 246, 0.16); }
+}
+@keyframes pv-l3 {
+  0%, 52% { opacity: 0; transform: translateY(4px); }
+  58%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pv-drop {
+  0%, 56% { opacity: 0; transform: translateY(-14px); }
+  62%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pv-confirm {
+  0%, 70% { opacity: 0; transform: translateY(6px); }
+  76%, 100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes pv-ping {
+  0% { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.6); opacity: 0; }
+}
+
+.home-glow {
+  background:
+    radial-gradient(ellipse 50% 60% at 78% 20%, rgba(59, 130, 246, 0.09), transparent 70%),
+    radial-gradient(ellipse 30% 40% at 8% 0%, rgba(239, 68, 68, 0.05), transparent 70%);
+}

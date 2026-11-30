@@ -1,16 +1,25 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { haversineKm } from "@pata/core";
 import type { Scenario } from "@pata/core";
 import CallMap from "../components/CallMap";
 import TurnView from "../components/TurnView";
-import PushToTalk from "../components/PushToTalk";
+import IncomingCall from "../components/IncomingCall";
+import PracticeDrawer from "../components/PracticeDrawer";
+import DemoTools from "../components/DemoTools";
+import VoiceDock, { RECOG_OPTIONS } from "../components/VoiceDock";
+import type { EngineName, RecogLang } from "../components/VoiceDock";
+import VoiceTest from "../components/VoiceTest";
 import { Panel } from "../components/Layout";
 import { saveMemory, understand } from "../api";
 import { useEffectiveEstimate, useStore } from "../store";
-import { LANG_LABEL, capitalise, isScenarioId, mmss } from "../labels";
+import { LANG_LABEL, LANG_NAME, SPEECH_LANG, capitalise, isScenarioId, mmss } from "../labels";
+import { useBrowserSpeech } from "../voice/useBrowserSpeech";
+import { useWisprPTT } from "../voice/useWisprPTT";
 
 const TYPE_MS = 35;
+const HOLD_MS = 400;
 const EMPTY_TOAST = "Didn't catch that. Ask the caller to repeat slowly.";
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -18,10 +27,28 @@ function useNow(active: boolean): number {
   const [now, setNow] = useState(Date.now());
   useEffect(() => {
     if (!active) return;
+    setNow(Date.now());
     const t = setInterval(() => setNow(Date.now()), 250);
     return () => clearInterval(t);
   }, [active]);
   return now;
+}
+
+const isTypingTarget = (t: EventTarget | null): boolean => {
+  const el = t as HTMLElement | null;
+  return !!el && (el.tagName === "TEXTAREA" || el.tagName === "INPUT" || el.tagName === "SELECT" || el.isContentEditable);
+};
+
+const RECOG_KEY = "pata.recogLang";
+
+function loadRecogLang(): RecogLang {
+  try {
+    const v = localStorage.getItem(RECOG_KEY);
+    if (RECOG_OPTIONS.some((o) => o.value === v)) return v as RecogLang;
+  } catch {
+    // storage unavailable
+  }
+  return "scenario";
 }
 
 export default function Console() {
@@ -49,25 +76,34 @@ function ConsoleInner() {
   const manualPin = useStore((s) => s.manualPin);
   const demoIndex = useStore((s) => s.demoIndex);
   const showNative = useStore((s) => s.showNative);
-  const live = useStore((s) => s.config.wisprEnabled && !s.liveDisabled);
-  const { addTurn, replaceTurn, advanceDemo, setShowNative, setManualPin, setDispatched, toast, resetCall } =
+  const answeredAt = useStore((s) => s.answeredAt);
+  const wisprAvailable = useStore((s) => s.config.wisprEnabled && !s.liveDisabled);
+  const { addTurn, replaceTurn, advanceDemo, setShowNative, setManualPin, setDispatched, toast, resetCall, answer } =
     useStore.getState();
   const estimate = useEffectiveEstimate();
 
   const [draft, setDraft] = useState("");
   const [typing, setTyping] = useState(false);
+  const [practiceOpen, setPracticeOpen] = useState(false);
+  const [engineChoice, setEngineChoice] = useState<EngineName | null>(null);
+  const [lastHeard, setLastHeard] = useState("");
+  const [recogLang, setRecogLangState] = useState<RecogLang>(loadRecogLang);
+  const [voiceTestOpen, setVoiceTestOpen] = useState(false);
+  const setRecogLang = useCallback((v: RecogLang) => {
+    setRecogLangState(v);
+    try {
+      localStorage.setItem(RECOG_KEY, v);
+    } catch {
+      // storage unavailable
+    }
+  }, []);
   const busy = useRef(false);
   const pending = useRef(0);
   const runId = useRef(0);
-  const listRef = useRef<HTMLUListElement>(null);
   const [asked, setAsked] = useState<string | null>(null);
 
-  const started = call.startedAt > 0;
-  const now = useNow(started && !dispatched);
-
-  useEffect(() => {
-    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
-  }, [turns.length]);
+  const answered = answeredAt !== null;
+  const now = useNow(answered && !dispatched);
 
   // Submissions are serialised so turns are applied in the order they were entered.
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -90,7 +126,21 @@ function ConsoleInner() {
     [scenario, addTurn, toast],
   );
 
+  const onVoice = useCallback(
+    (text: string) => {
+      setLastHeard(text);
+      return submitText(text, null);
+    },
+    [submitText],
+  );
+  const speechLang = recogLang === "scenario" ? SPEECH_LANG[scenario.lang] : recogLang;
+  const browserVoice = useBrowserSpeech(speechLang, onVoice);
+  const wisprVoice = useWisprPTT(scenario, onVoice);
+  const engineName: EngineName = wisprAvailable ? (engineChoice ?? "wispr") : "browser";
+  const voice = engineName === "wispr" ? wisprVoice : browserVoice;
+
   const playNext = useCallback(async (): Promise<void> => {
+    answer();
     if (busy.current) {
       pending.current += 1;
       return;
@@ -121,7 +171,7 @@ function ConsoleInner() {
       pending.current -= 1;
       void playNext();
     }
-  }, [scenario, advanceDemo, submitText]);
+  }, [scenario, advanceDemo, submitText, answer]);
 
   const submitDraft = useCallback(() => {
     if (typing) return;
@@ -134,11 +184,20 @@ function ConsoleInner() {
     runId.current += 1;
     pending.current = 0;
     busy.current = false;
+    browserVoice.cancel();
+    wisprVoice.cancel();
     setTyping(false);
     setDraft("");
     setAsked(null);
+    setLastHeard("");
     resetCall();
-  }, [resetCall]);
+  }, [resetCall, browserVoice, wisprVoice]);
+
+  const openVoiceTest = useCallback(() => {
+    browserVoice.cancel();
+    wisprVoice.cancel();
+    setVoiceTestOpen(true);
+  }, [browserVoice, wisprVoice]);
 
   const canDispatch = call.confidence >= 80 && !dispatched;
   const dispatch = useCallback(async () => {
@@ -162,15 +221,31 @@ function ConsoleInner() {
   );
 
   // Keyboard shortcuts (ignored while typing in a field).
+  const spaceDownAt = useRef(0);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (isTypingTarget(e.target)) return;
+      if (voiceTestOpen) return; // the test panel owns the mic (Escape closes it)
+      if (e.key === " ") {
+        e.preventDefault();
+        if (e.repeat) return;
+        if (!useStore.getState().answeredAt) {
+          answer();
+          return;
+        }
+        spaceDownAt.current = Date.now();
+        if (voice.state === "listening") voice.stop();
+        else if (voice.state === "idle") voice.start();
+        return;
+      }
+      if (e.repeat) return;
       const k = e.key.toLowerCase();
       if (k === "n") void playNext();
       else if (k === "r") reset();
       else if (k === "d") void dispatch();
+      else if (k === "p") setPracticeOpen((o) => !o);
+      else if (k === "escape") setPracticeOpen(false);
       else if (k === "1") navigate("/console/A");
       else if (k === "2") navigate("/console/B");
       else if (k === "3") navigate("/console/C");
@@ -178,98 +253,80 @@ function ConsoleInner() {
       else return;
       e.preventDefault();
     };
+    // Hold Space to talk: releasing after a long press sends the turn.
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.key !== " " || isTypingTarget(e.target) || voiceTestOpen) return;
+      e.preventDefault();
+      if (voice.state === "listening" && spaceDownAt.current && Date.now() - spaceDownAt.current > HOLD_MS) voice.stop();
+      spaceDownAt.current = 0;
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [playNext, reset, dispatch, navigate, scenario.id]);
+    window.addEventListener("keyup", onKeyUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKeyUp);
+    };
+  }, [playNext, reset, dispatch, navigate, scenario.id, voice, answer, voiceTestOpen]);
 
   useEffect(() => () => void (runId.current += 1), []);
 
+  if (!answered) {
+    return <IncomingCall scenario={scenario} onAnswer={answer} voiceSupported={browserVoice.supported || wisprAvailable} />;
+  }
+
   return (
-    <div className="grid h-full min-h-[680px] grid-rows-[minmax(0,1fr)_auto] gap-3 p-3">
-      <div className="grid min-h-0 grid-cols-[1fr_2fr_1fr] gap-3">
-        {/* Left: call panel */}
-        <Panel className="flex min-h-0 flex-col gap-3 p-4" testId="call-panel">
-          <div>
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold leading-tight">{scenario.title}</h2>
-              <span data-testid="call-timer" className="font-mono text-lg tabular-nums text-ink">
-                {started ? mmss(now - call.startedAt) : "00:00"}
-              </span>
-            </div>
-            <p className="text-sm text-muted">Caller language: {LANG_LABEL[scenario.lang]}</p>
-          </div>
-
-          <textarea
-            data-testid="caller-speech"
-            value={draft}
-            readOnly={typing}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && !e.shiftKey) {
-                e.preventDefault();
-                submitDraft();
-              }
-            }}
-            placeholder="Caller speech: dictate with Wispr Flow or type, then press Enter"
-            rows={3}
-            className={`w-full resize-none rounded-lg border border-line bg-bg p-3 text-[18px] text-ink outline-none transition-colors duration-300 placeholder:text-muted/70 focus:border-accent ${
-              typing ? "border-accent" : ""
-            }`}
+    <div className="console-in flex h-full min-h-[640px] flex-col gap-3 p-3">
+      <CallBar
+        scenario={scenario}
+        elapsed={mmss(now - answeredAt)}
+        dispatched={dispatched}
+        practiceOpen={practiceOpen}
+        onPractice={() => setPracticeOpen((o) => !o)}
+        tools={
+          <DemoTools
+            canPlay={demoIndex < scenario.turns.length || typing}
+            onPlayNext={() => void playNext()}
+            showNative={showNative}
+            onShowNative={setShowNative}
+            onReset={reset}
+            onVoiceTest={openVoiceTest}
           />
+        }
+      />
 
-          {live && <PushToTalk scenario={scenario} onText={(t) => void submitText(t, null)} />}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_460px] gap-3 2xl:grid-cols-[minmax(0,1fr)_540px]">
+        <div className="flex min-h-0 flex-col gap-3">
+          <Panel className="relative min-h-0 flex-1 overflow-hidden" testId="map-panel">
+            <CallMap scenario={scenario} call={call} estimate={estimate} dispatched={dispatched} onPinDrag={setManualPin} />
+            <PracticeDrawer scenario={scenario} open={practiceOpen} turnsDone={turns.length} onClose={() => setPracticeOpen(false)} />
+          </Panel>
+          <VoiceDock
+            engine={voice}
+            engineName={engineName}
+            onEngineChange={setEngineChoice}
+            wisprAvailable={wisprAvailable}
+            langCode={speechLang}
+            langName={
+              recogLang === "scenario" ? LANG_NAME[scenario.lang] : (RECOG_OPTIONS.find((o) => o.value === recogLang)?.label.split(" ")[0] ?? recogLang)
+            }
+            draft={draft}
+            setDraft={setDraft}
+            typing={typing}
+            onSubmitDraft={submitDraft}
+            lastHeard={lastHeard}
+            recogLang={recogLang}
+            scenarioLangCode={SPEECH_LANG[scenario.lang]}
+            onRecogLangChange={setRecogLang}
+            onVoiceTest={openVoiceTest}
+          />
+          {voiceTestOpen && <VoiceTest lang={speechLang} onClose={() => setVoiceTestOpen(false)} />}
+        </div>
 
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              data-testid="play-next"
-              onClick={() => void playNext()}
-              disabled={demoIndex >= scenario.turns.length && !typing}
-              className="flex-1 rounded-lg bg-accent px-3 py-2 font-semibold text-white transition-opacity duration-300 hover:opacity-90 disabled:opacity-40"
-            >
-              Play next caller line <kbd className="ml-1 text-xs opacity-70">N</kbd>
-            </button>
-            <button
-              type="button"
-              data-testid="reset-call"
-              onClick={reset}
-              className="rounded-lg border border-line px-3 py-2 text-ink hover:border-muted"
-            >
-              Reset call <kbd className="ml-1 text-xs text-muted">R</kbd>
-            </button>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 text-sm text-muted">
-            <input
-              type="checkbox"
-              data-testid="toggle-native"
-              checked={showNative}
-              onChange={(e) => setShowNative(e.target.checked)}
-              className="accent-accent"
-            />
-            Show native script
-          </label>
-
-          <ul ref={listRef} data-testid="transcript" className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
-            {turns.length === 0 && (
-              <li className="rounded-lg border border-dashed border-line p-3 text-sm text-muted">
-                No caller speech yet. Type, dictate, or press N.
-              </li>
-            )}
-            {turns.map((t) => (
-              <TurnView key={t.id} turn={t} scenario={scenario} showNative={showNative} onEdit={editTurn} />
-            ))}
-          </ul>
-        </Panel>
-
-        {/* Centre: map */}
-        <Panel className="min-h-0 overflow-hidden" testId="map-panel">
-          <CallMap scenario={scenario} call={call} estimate={estimate} dispatched={dispatched} onPinDrag={setManualPin} />
-        </Panel>
-
-        {/* Right: intelligence */}
-        <Panel className="flex min-h-0 flex-col gap-3 overflow-y-auto p-4" testId="intelligence-panel">
-          <Intelligence
+        <Panel className="flex min-h-0 flex-col" testId="intelligence-panel">
+          <CallAssist
             scenario={scenario}
+            showNative={showNative}
+            onEdit={editTurn}
             asked={asked}
             setAsked={setAsked}
             canDispatch={canDispatch}
@@ -286,8 +343,59 @@ function ConsoleInner() {
   );
 }
 
-function Intelligence(props: {
+function CallBar(props: {
   scenario: Scenario;
+  elapsed: string;
+  dispatched: boolean;
+  practiceOpen: boolean;
+  onPractice: () => void;
+  tools: ReactNode;
+}) {
+  const { scenario } = props;
+  return (
+    <div data-testid="call-bar" className="flex h-12 shrink-0 items-center gap-5 px-2">
+      <span className="flex items-center gap-2.5">
+        <span className={`h-2.5 w-2.5 rounded-full ${props.dispatched ? "bg-ok" : "live-dot bg-ok"}`} />
+        <span className="text-xs font-semibold uppercase tracking-[0.14em] text-ok">{props.dispatched ? "Dispatched" : "On call"}</span>
+        <span data-testid="call-timer" className="text-xl font-semibold tabular-nums tracking-wide text-ink">
+          {props.elapsed}
+        </span>
+      </span>
+      <span className="h-5 w-px bg-line" />
+      <h2 className="truncate text-base font-semibold">{scenario.title}</h2>
+      <span className="hidden text-sm text-muted xl:inline">{LANG_LABEL[scenario.lang]}</span>
+      <span className={`hidden text-sm lg:inline ${scenario.callerGps ? "text-alert" : "text-amber"}`}>
+        {scenario.callerGps ? `Caller GPS: ${scenario.callerGpsLabel}` : "No caller GPS"}
+      </span>
+      <span className="ml-auto flex items-center gap-2">
+        <button
+          type="button"
+          data-testid="practice-toggle"
+          aria-pressed={props.practiceOpen}
+          onClick={props.onPractice}
+          className={`btn-quiet ${props.practiceOpen ? "bg-accent/15 text-accent" : ""}`}
+        >
+          Practice script <kbd className="kbd">P</kbd>
+        </button>
+        {props.tools}
+      </span>
+    </div>
+  );
+}
+
+function SectionLabel({ children, right }: { children: ReactNode; right?: ReactNode }) {
+  return (
+    <div className="mb-2 flex items-baseline justify-between">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">{children}</span>
+      {right}
+    </div>
+  );
+}
+
+function CallAssist(props: {
+  scenario: Scenario;
+  showNative: boolean;
+  onEdit: (id: number, text: string) => void;
   asked: string | null;
   setAsked: (q: string | null) => void;
   canDispatch: boolean;
@@ -300,137 +408,205 @@ function Intelligence(props: {
   const call = useStore((s) => s.call);
   const turns = useStore((s) => s.turns);
   const dispatched = useStore((s) => s.dispatched);
+  const manualVillage = useStore((s) => s.manualVillage);
+  const setManualVillage = useStore((s) => s.setManualVillage);
+  const [villageMenu, setVillageMenu] = useState(false);
+  const listRef = useRef<HTMLUListElement>(null);
   const c = call.confidence;
   const barColour = c >= 80 ? "bg-ok" : c >= 50 ? "bg-amber" : "bg-alert";
+  const numColour = c >= 80 ? "text-ok" : c >= 50 ? "text-amber" : c > 0 ? "text-alert" : "text-ink";
   const byId = new Map(scenario.landmarks.map((l) => [l.id, l]));
+
+  useEffect(() => {
+    listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
+  }, [turns.length]);
 
   const relations = Array.from(new Set(turns.filter((t) => t.kind === "ok").flatMap((t) => t.ex.relations)));
   const residence = call.residenceId ? byId.get(call.residenceId) : undefined;
-  const house = residence?.featureAliases?.length
-    ? capitalise(residence.featureAliases[residence.featureAliases.length - 1])
-    : residence?.name.en;
-  const chips: { key: string; label: string; tone: string }[] = [];
-  if (call.villageFound) chips.push({ key: "village", label: `Village: ${scenario.village.display.split(",")[0]}`, tone: "ok" });
+  // English feature alias ("blue gate", "green door", "yellow wall") for the chip.
+  const house = residence
+    ? capitalise(residence.featureAliases?.find((a) => /^(blue|green|yellow) [a-z]+$/.test(a)) ?? residence.name.en)
+    : undefined;
+  const chips: { key: string; label: string; tone: "ok" | "amber" | "accent" }[] = [];
+  const villageName = scenario.village.display.split(",")[0];
+  if (call.villageFound)
+    chips.push({ key: "village", label: `Village: ${villageName}${manualVillage ? " (set by you)" : ""}`, tone: "ok" });
+  // Safety net: landmarks heard but the village name was not recognised.
+  const villageMissing =
+    !call.villageFound &&
+    turns.some((t) => t.kind === "ok" && (t.ex.kindsMentioned.length > 0 || t.ex.instanceIds.length > 0));
   if (call.anchorMentioned) chips.push({ key: "landmark", label: `Landmark: ${scenario.anchorKind}`, tone: "amber" });
   if (call.anchorResolvedId)
     chips.push({ key: "resolved", label: `Resolved: ${byId.get(call.anchorResolvedId)?.name.en ?? ""}`, tone: "ok" });
-  for (const r of relations) chips.push({ key: `relation-${r}`, label: `Relation: ${r}`, tone: "accent" });
+  if (relations.length > 0) chips.push({ key: "relation", label: `Relation: ${relations.join(" · ")}`, tone: "accent" });
   if (house) chips.push({ key: "house", label: `House: ${house}`, tone: "ok" });
 
   const q = call.nextQuestion ? scenario.questions[call.nextQuestion] : null;
+  const dot = { ok: "bg-ok", amber: "bg-amber", accent: "bg-accent" } as const;
 
   return (
-    <>
-      <div>
-        <div className="flex items-baseline justify-between">
-          <span className="text-sm uppercase tracking-wide text-muted">Confidence</span>
-          <span data-testid="radius-value" className="text-sm text-muted">
-            Radius {call.radiusM} m
-          </span>
-        </div>
-        <div data-testid="confidence-value" className="text-[40px] font-bold leading-tight tabular-nums">
-          {c}%
-        </div>
-        <div className="h-3 w-full overflow-hidden rounded-full bg-bg">
-          <div
-            data-testid="confidence-bar"
-            className={`h-full rounded-full transition-all duration-500 ${barColour}`}
-            style={{ width: `${c}%` }}
-          />
-        </div>
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* 1. Live transcript */}
+      <div className="flex min-h-[120px] flex-1 flex-col px-5 pt-4">
+        <SectionLabel right={<span className="text-xs text-muted">{turns.length} {turns.length === 1 ? "turn" : "turns"}</span>}>
+          Caller transcript
+        </SectionLabel>
+        <ul ref={listRef} data-testid="transcript" className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-2">
+          {turns.length === 0 && (
+            <li className="px-1 py-2 text-sm leading-relaxed text-muted">
+              Press <kbd className="kbd">Space</kbd> and read the caller's line aloud. Pata Bolo transcribes it here with the English meaning.
+            </li>
+          )}
+          {turns.map((t) => (
+            <TurnView key={t.id} turn={t} scenario={scenario} showNative={props.showNative} onEdit={props.onEdit} />
+          ))}
+        </ul>
       </div>
 
-      <div data-testid="clue-chips" className="flex flex-wrap gap-2">
-        {chips.length === 0 && <span className="text-sm text-muted">Clues appear as the caller speaks.</span>}
-        {chips.map((ch) => (
-          <span
-            key={ch.key}
-            data-testid={`clue-${ch.key}`}
-            className={`turn-in rounded-full border px-3 py-1 text-sm ${
-              ch.tone === "ok"
-                ? "border-ok/50 bg-ok/10 text-ok"
-                : ch.tone === "amber"
-                  ? "border-amber/50 bg-amber/10 text-amber"
-                  : "border-accent/50 bg-accent/10 text-accent"
-            }`}
-          >
-            {ch.label}
-          </span>
-        ))}
-        {manual && (
-          <span data-testid="manual-chip" className="rounded-full border border-accent px-3 py-1 text-sm text-accent">
-            Manually adjusted
-          </span>
-        )}
-      </div>
-
-      {call.conflict && (
-        <div data-testid="conflict-banner" className="rounded-lg border border-amber bg-amber/15 p-3 text-sm font-semibold text-amber">
-          Conflicting answer. Confirm which landmark the caller means.
-        </div>
-      )}
-
-      {q && call.nextQuestion && (
-        <div
-          key={call.nextQuestion}
-          data-testid="question-card"
-          data-question={call.nextQuestion}
-          className="turn-in rounded-xl border border-amber/60 bg-bg/60 p-4"
-        >
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs uppercase tracking-wide text-amber">Suggested question</span>
-            <button
-              type="button"
-              onClick={() => setAsked(asked === call.nextQuestion ? null : call.nextQuestion)}
-              className={`rounded border px-2 py-0.5 text-xs ${
-                asked === call.nextQuestion ? "border-ok text-ok" : "border-line text-muted hover:text-ink"
-              }`}
-            >
-              Asked ✓
-            </button>
+      <div className="flex shrink-0 flex-col gap-4 border-t border-line/70 px-5 pb-5 pt-4">
+        {/* 2. Suggested question / conflict */}
+        {call.conflict && (
+          <div data-testid="conflict-banner" className="rounded-lg bg-amber/10 px-4 py-2.5 text-sm font-semibold text-amber">
+            Conflicting answer. Confirm which landmark the caller means.
           </div>
-          <p data-testid="question-native" className="text-xl leading-snug">
-            {q.native}
-          </p>
-          <p data-testid="question-roman" className="mt-1 text-sm text-muted">
-            {q.roman}
-          </p>
-          <p data-testid="question-en" className="text-sm text-muted">
-            {q.en}
-          </p>
-        </div>
-      )}
+        )}
+        {q && call.nextQuestion && (
+          <div key={call.nextQuestion} data-testid="question-card" data-question={call.nextQuestion} className="turn-in">
+            <SectionLabel
+              right={
+                <button
+                  type="button"
+                  onClick={() => setAsked(asked === call.nextQuestion ? null : call.nextQuestion)}
+                  className={`rounded-md px-2 py-0.5 text-xs transition-colors duration-300 ${
+                    asked === call.nextQuestion ? "bg-ok/15 text-ok" : "text-muted hover:bg-line hover:text-ink"
+                  }`}
+                >
+                  Asked ✓
+                </button>
+              }
+            >
+              <span className="text-amber">Ask the caller</span>
+            </SectionLabel>
+            <div className="rounded-xl border-l-[3px] border-amber bg-amber/[0.06] px-4 py-3">
+              <p data-testid="question-native" lang={scenario.lang} className="text-[22px] leading-snug text-ink">
+                {q.native}
+              </p>
+              <p data-testid="question-roman" className="mt-1.5 text-sm text-ink/70">
+                {q.roman}
+              </p>
+              <p data-testid="question-en" className="text-sm text-muted">
+                {q.en}
+              </p>
+            </div>
+          </div>
+        )}
 
-      {c >= 80 && (
-        <div data-testid="readback-card" className="turn-in rounded-xl border border-ok/60 bg-bg/60 p-4">
-          <div className="mb-1 flex items-center justify-between">
-            <span className="text-xs uppercase tracking-wide text-ok">Read back to caller</span>
-            {callerConfirmed && (
-              <span data-testid="caller-confirmed" className="turn-in rounded-full bg-ok px-2.5 py-0.5 text-xs font-bold text-bg">
-                Caller confirmed ✓
+        {/* 3. Confidence + radius + clues */}
+        <div>
+          <div className="flex items-end gap-4">
+            <div data-testid="confidence-value" className={`text-[40px] font-bold leading-none tabular-nums transition-colors duration-500 ${numColour}`}>
+              {c}%
+            </div>
+            <div className="mb-1 flex-1">
+              <div className="mb-1.5 flex justify-between text-xs text-muted">
+                <span className="uppercase tracking-[0.14em]">Location confidence</span>
+                <span data-testid="radius-value" className="tabular-nums">
+                  Radius {call.radiusM} m
+                </span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-bg">
+                <div
+                  data-testid="confidence-bar"
+                  className={`h-full rounded-full transition-all duration-500 ${barColour}`}
+                  style={{ width: `${c}%` }}
+                />
+              </div>
+            </div>
+          </div>
+          <div data-testid="clue-chips" className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-[13px]">
+            {chips.length === 0 && !villageMissing && <span className="text-muted">Clues appear as the caller speaks.</span>}
+            {chips.map((ch) => (
+              <span key={ch.key} data-testid={`clue-${ch.key}`} className="turn-in flex items-center gap-1.5 text-ink/85">
+                <span className={`h-1.5 w-1.5 rounded-full ${dot[ch.tone]}`} />
+                {ch.label}
+              </span>
+            ))}
+            {villageMissing && (
+              <span className="relative">
+                <button
+                  type="button"
+                  data-testid="village-fix-chip"
+                  onClick={() => setVillageMenu((v) => !v)}
+                  aria-expanded={villageMenu}
+                  className="flex items-center gap-1.5 rounded-full border border-amber/60 bg-amber/10 px-2 py-0.5 text-amber hover:bg-amber/20"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber" />
+                  Village not heard — tap to set
+                </button>
+                {villageMenu && (
+                  <button
+                    type="button"
+                    data-testid="village-fix-option"
+                    onClick={() => {
+                      setVillageMenu(false);
+                      setManualVillage(true);
+                    }}
+                    className="absolute left-0 top-full z-20 mt-1 whitespace-nowrap rounded-lg border border-line bg-panel px-3 py-1.5 text-left text-ink shadow-lg hover:bg-bg"
+                  >
+                    {scenario.village.display}
+                  </button>
+                )}
+              </span>
+            )}
+            {manual && (
+              <span data-testid="manual-chip" className="flex items-center gap-1.5 text-accent">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                Manually adjusted
               </span>
             )}
           </div>
-          <p className="text-lg leading-snug">{scenario.readback.native}</p>
-          <p className="mt-1 text-sm text-muted">{scenario.readback.en}</p>
         </div>
-      )}
 
-      <div className="mt-auto flex flex-col gap-2">
+        {/* 4. Readback */}
+        {c >= 80 && (
+          <div data-testid="readback-card" className="turn-in">
+            <SectionLabel
+              right={
+                callerConfirmed ? (
+                  <span data-testid="caller-confirmed" className="turn-in rounded-full bg-ok px-2.5 py-0.5 text-xs font-bold text-bg">
+                    Caller confirmed ✓
+                  </span>
+                ) : (
+                  <span className="text-xs text-muted">Wait for "yes"</span>
+                )
+              }
+            >
+              <span className="text-ok">Read back to caller</span>
+            </SectionLabel>
+            <div className="rounded-xl border-l-[3px] border-ok bg-ok/[0.06] px-4 py-3">
+              <p lang={scenario.lang} className="text-lg leading-snug">
+                {scenario.readback.native}
+              </p>
+              <p className="mt-1 text-sm text-muted">{scenario.readback.en}</p>
+            </div>
+          </div>
+        )}
+
+        {/* 5. Dispatch */}
         {dispatched ? (
-          <>
-            <div data-testid="dispatched-banner" className="rounded-lg bg-ok/15 p-3 text-center font-bold text-ok">
-              Ambulance dispatched
+          <div className="flex gap-2">
+            <div data-testid="dispatched-banner" className="flex-1 rounded-xl bg-ok/15 px-4 py-3 text-center font-bold text-ok">
+              Ambulance dispatched ✓
             </div>
             <button
               type="button"
               data-testid="open-driver"
               onClick={onDriver}
-              className="rounded-lg border border-ok px-4 py-2 font-semibold text-ok hover:bg-ok/10"
+              className="rounded-xl border border-ok/60 px-4 py-3 font-semibold text-ok transition-colors duration-300 hover:bg-ok/10"
             >
-              Open driver view <kbd className="ml-1 text-xs opacity-70">V</kbd>
+              Open driver view <kbd className="kbd">V</kbd>
             </button>
-          </>
+          </div>
         ) : (
           <span title={canDispatch ? "Confirm the pin and dispatch" : "Needs 80% confidence"} className="block">
             <button
@@ -438,14 +614,14 @@ function Intelligence(props: {
               data-testid="dispatch-button"
               disabled={!canDispatch}
               onClick={onDispatch}
-              className="w-full rounded-lg bg-ok px-4 py-3 text-lg font-bold text-bg transition-opacity duration-300 hover:opacity-90 disabled:cursor-not-allowed disabled:bg-line disabled:text-muted"
+              className="w-full rounded-xl bg-ok px-4 py-3.5 text-lg font-bold text-bg transition-[opacity,background-color] duration-300 hover:opacity-90 disabled:cursor-not-allowed disabled:bg-line/80 disabled:text-muted"
             >
-              Confirm &amp; Dispatch <kbd className="ml-1 text-xs opacity-70">D</kbd>
+              Confirm &amp; Dispatch <kbd className="kbd ml-1">D</kbd>
             </button>
           </span>
         )}
       </div>
-    </>
+    </div>
   );
 }
 
@@ -463,26 +639,27 @@ function MetricsBar({ scenario, now }: { scenario: Scenario; now: number }) {
   else if (!estimate) gps = "GPS points to the caller, not the patient";
   else gps = `GPS would have sent the ambulance ${Math.round(haversineKm(scenario.callerGps, estimate)).toLocaleString("en-IN")} km away`;
 
-  const tile = "rounded-xl border border-line bg-panel px-4 py-3";
+  const item = "flex items-baseline gap-2.5 px-5";
+  const label = "text-[11px] font-semibold uppercase tracking-[0.14em] text-muted";
   return (
-    <div className="grid grid-cols-4 gap-3" data-testid="metrics-bar">
-      <div className={tile} data-testid="metric-time-to-pin">
-        <div className="text-xs uppercase tracking-wide text-muted">Time to pin</div>
-        <div className="text-2xl font-bold tabular-nums">{timeToPin}</div>
+    <div data-testid="metrics-bar" className="flex h-11 shrink-0 items-center divide-x divide-line rounded-xl bg-panel/70">
+      <div className={item} data-testid="metric-time-to-pin">
+        <span className={label}>Time to pin</span>
+        <span className="text-lg font-semibold tabular-nums">{timeToPin}</span>
       </div>
-      <div className={tile} data-testid="metric-questions">
-        <div className="text-xs uppercase tracking-wide text-muted">Questions asked</div>
-        <div className="text-2xl font-bold tabular-nums">{call.questionsAsked}</div>
+      <div className={item} data-testid="metric-questions">
+        <span className={label}>Questions asked</span>
+        <span className="text-lg font-semibold tabular-nums">{call.questionsAsked}</span>
       </div>
-      <div className={tile} data-testid="metric-confidence">
-        <div className="text-xs uppercase tracking-wide text-muted">Confidence</div>
-        <div className="text-2xl font-bold tabular-nums">{call.confidence}%</div>
+      <div className={item} data-testid="metric-confidence">
+        <span className={label}>Confidence</span>
+        <span className="text-lg font-semibold tabular-nums">{call.confidence}%</span>
       </div>
-      <div className={`${tile} ${scenario.callerGps ? "border-alert/40" : ""}`} data-testid="metric-gps-error">
-        <div className="text-xs uppercase tracking-wide text-muted">GPS error</div>
-        <div data-testid="gps-error" className={`text-lg font-semibold leading-snug ${scenario.callerGps ? "text-alert" : "text-ink"}`}>
+      <div className={`${item} min-w-0 flex-1`} data-testid="metric-gps-error">
+        <span className={label}>GPS error</span>
+        <span data-testid="gps-error" className={`truncate text-base font-semibold ${scenario.callerGps ? "text-alert" : "text-ink"}`}>
           {gps}
-        </div>
+        </span>
       </div>
     </div>
   );

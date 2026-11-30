@@ -12,7 +12,11 @@ const scenarioA: Scenario = {
   callerGpsLabel: "Hyderabad",
   village: {
     id: "rampur",
-    names: ["rampur", "raampur", "रामपुर"],
+    names: [
+      "rampur", "raampur", "रामपुर",
+      // Spoken / recogniser variants (see DECISIONS.md 16).
+      "ramapur", "rampoor", "raampoor", "ramphur", "रामपूर", "रामापुर", "राम पुर", "ராம்பூர்", "ராம்பூர",
+    ],
     centre: { lat: 25.95, lng: 85.35 },
     display: "Rampur, Bihar",
   },
@@ -57,7 +61,11 @@ const scenarioA: Scenario = {
       kind: "residence",
       name: { en: "Blue-gate house", hi: "नीले गेट वाला घर" },
       instanceAliases: [],
-      featureAliases: ["neela gate", "nila gate", "neele gate", "नीला गेट", "नीले गेट", "blue gate"],
+      featureAliases: [
+        "neela gate", "nila gate", "neele gate", "नीला गेट", "नीले गेट", "blue gate", "ब्लू गेट", "नीले रंग", "नीला रंग", "neele rang", "neela rang",
+        // "नीला/नीले" + गेट heard as गैट, गेट्स, गेठ.
+        "नीला गे", "नीले गे", "नीला गै", "नीले गै", "नीली गे", "ब्लू गै",
+      ],
       pos: { lat: 25.9524, lng: 85.3526 },
     },
   ],
@@ -117,7 +125,11 @@ const scenarioB: Scenario = {
   callerGpsLabel: "Chennai",
   village: {
     id: "pudhur",
-    names: ["pudhur", "puthur", "புதூர்"],
+    names: [
+      "pudhur", "puthur", "புதூர்", "புதுர்", "புதூர", "புதுர",
+      // Spoken / recogniser variants (see DECISIONS.md 16).
+      "pudur", "pudhoor", "puthoor", "புதர்மறை", "புதர்", "புத்தூர்", "பூதூர்", "புதூரு", "புத்தூர", "பூதூர", "पुदूर", "पुदुर", "पुथूर", "पुथुर",
+    ],
     centre: { lat: 9.98, lng: 78.05 },
     display: "Pudhur, near Madurai",
   },
@@ -155,7 +167,12 @@ const scenarioB: Scenario = {
       kind: "residence",
       name: { en: "Green-door house", ta: "பச்சை கதவு வீடு" },
       instanceAliases: [],
-      featureAliases: ["pachai kadhavu", "pacha kadavu", "pachai kathavu", "பச்சை கதவு", "green door"],
+      featureAliases: [
+        "pachai kadhavu", "pacha kadavu", "pachai kathavu", "பச்சை கதவு", "green door", "பச்சைக் கதவு", "பச்ச கதவு",
+        // "பச்சை" + a word starting கத/கட: Chrome hears கதவு as கடுகு, கடவ, கடவு, கடை.
+        "பச்சை கத", "பச்சைக் கத", "பச்சைக்கத", "பச்ச கத", "பச்சை கட", "பச்சைக் கட", "பச்சைக்கட", "பச்ச கட",
+        "pachai kadugu", "pachai kadai", "pachai kadava",
+      ],
       pos: { lat: 9.9785, lng: 78.051 },
     },
   ],
@@ -216,7 +233,12 @@ const scenarioC: Scenario = {
   callerGpsLabel: "No caller GPS (feature phone)",
   village: {
     id: "puthenkadavu",
-    names: ["puthenkadavu", "puthankadavu", "പുത്തൻകടവ്", "പുത്തൻകടവിൽ"],
+    names: [
+      "puthenkadavu", "puthankadavu", "പുത്തൻകടവ്", "പുത്തൻകടവിൽ", "പുത്തൻ കടവ്", "പുത്തൻ കടവിൽ", "പുത്തൻകടവ", "പുത്തൻ കടവ",
+      // Spoken / recogniser variants (see DECISIONS.md 16).
+      "puthen kadavu", "puthan kadavu", "puthenkadav", "പുതെൻകടവ്", "പുതെൻ കടവ്", "പുത്തെൻകടവ്", "പുതുൻകടവ്", "പുതുൻ കടവ്",
+      "പുത്തങ്കടവ്", "പുതെൻകടവ", "പുതുൻ കടവ", "പുത്തങ്കടവ", "पुथेनकडवु", "पुत्तनकडवु",
+    ],
     centre: { lat: 9.95, lng: 76.45 },
     display: "Puthenkadavu, Kerala",
   },
@@ -232,7 +254,7 @@ const scenarioC: Scenario = {
       id: "C_ch_banyan",
       kind: "church",
       name: { en: "St. Mary's Church (banyan)", ml: "സെന്റ് മേരീസ് പള്ളി" },
-      instanceAliases: ["mary", "marys", "മേരീസ്"],
+      instanceAliases: ["mary", "marys", "മേരീസ്", "മേരി"],
       pos: { lat: 9.949, lng: 76.4514 },
     },
     {
@@ -254,7 +276,11 @@ const scenarioC: Scenario = {
       kind: "residence",
       name: { en: "Yellow-wall house", ml: "മഞ്ഞ മതിലുള്ള വീട്" },
       instanceAliases: [],
-      featureAliases: ["manja mathil", "manja mathilulla", "മഞ്ഞ മതിൽ", "മഞ്ഞ മതിലുള്ള", "yellow wall"],
+      featureAliases: [
+        "manja mathil", "manja mathilulla", "മഞ്ഞ മതിൽ", "മഞ്ഞ മതിലുള്ള", "yellow wall", "മഞ്ഞ മതില", "മഞ്ഞ നിറ", "manja nira",
+        // "മഞ്ഞ" + മതിൽ heard as മതി, മദിൽ, or glued.
+        "മഞ്ഞ മത", "മഞ്ഞമത", "മഞ്ഞ മദ", "manja madhil",
+      ],
       pos: { lat: 9.9493, lng: 76.4519 },
     },
   ],
