@@ -2,13 +2,13 @@ import Anthropic from "@anthropic-ai/sdk";
 import { z } from "zod";
 import { extractRules, normalize, similarity, tokenize, type Extraction, type Scenario } from "@pata/core";
 
-const ollamaUrl = (): string => (process.env.OLLAMA_URL ?? "").trim().replace(/\/$/, "");
+export const ollamaUrl = (): string => (process.env.OLLAMA_URL ?? "").trim().replace(/\/$/, "");
 
 export function llmEnabled(): boolean {
   return !!ollamaUrl() || !!process.env.ANTHROPIC_API_KEY?.trim();
 }
 
-async function callOllama(system: string, text: string): Promise<string> {
+export async function callOllama(system: string, text: string): Promise<string> {
   const res = await fetch(`${ollamaUrl()}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
@@ -29,7 +29,7 @@ async function callOllama(system: string, text: string): Promise<string> {
   return body.message?.content ?? "";
 }
 
-async function callAnthropic(system: string, text: string): Promise<string> {
+export async function callAnthropic(system: string, text: string): Promise<string> {
   const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY, maxRetries: 0 });
   const msg = await client.messages.create(
     {

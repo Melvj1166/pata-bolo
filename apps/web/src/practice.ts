@@ -11,6 +11,7 @@ export interface Variant extends ScriptedTurn {
  * and covered by packages/core/test/voice-variants.test.ts.
  */
 export const OFF_SCRIPT: Record<Scenario["id"], Variant[]> = {
+  LIVE: [],
   A: [
     {
       replaces: 2,

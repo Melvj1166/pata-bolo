@@ -2,9 +2,12 @@ import express from "express";
 import fs from "fs";
 import path from "path";
 import { z } from "zod";
-import { SCENARIOS, extractRules, getScenario } from "@pata/core";
+import { LANDMARK_KINDS, SCENARIOS, extractRules, getScenario } from "@pata/core";
+import { geoRouter } from "./geo/routes";
+import { createGeoService, type GeoService } from "./geo/service";
+import { liveUnderstand } from "./live";
 import { llmEnabled, understand } from "./llm";
-import { listMemory, resetMemory, upsertMemory } from "./memoryStore";
+import { listMemory, resetMemory, upsertLiveMemory, upsertMemory } from "./memoryStore";
 import { transcribe, wisprEnabled } from "./wispr";
 
 const ScenarioId = z.enum(["A", "B", "C"]);
@@ -16,8 +19,44 @@ const TranscribeBody = z.object({
   scenarioId: ScenarioId.optional(),
 });
 const MemoryBody = z.object({ scenarioId: ScenarioId, landmarkId: z.string().min(1) });
+const LatLngSchema = z.object({ lat: z.number().finite().min(-90).max(90), lng: z.number().finite().min(-180).max(180) });
+const LiveMemoryBody = z.object({
+  scenarioId: z.literal("LIVE"),
+  landmarkId: z.string().regex(/^[\w:.\-]{1,120}$/),
+  label: z.string().trim().min(1).max(160),
+  pos: LatLngSchema,
+  village: z.string().trim().min(1).max(160),
+});
+const LandmarkSchema = z.object({
+  id: z.string().min(1).max(120),
+  kind: z.enum(LANDMARK_KINDS as [string, ...string[]]),
+  name: z.record(z.string().max(300)),
+  instanceAliases: z.array(z.string().max(300)).max(60),
+  featureAliases: z.array(z.string().max(300)).max(60).optional(),
+  pos: LatLngSchema,
+});
+const LiveVillageSchema = z.object({
+  id: z.string().min(1).max(120),
+  name: z.string().min(1).max(160),
+  lat: z.number().finite().min(-90).max(90),
+  lng: z.number().finite().min(-180).max(180),
+  aliases: z.array(z.string().max(160)).max(40).optional(),
+  nameByLang: z.record(z.string().max(160)).optional(),
+});
+const LiveUnderstandBody = z.object({
+  text: z.string().max(2000),
+  lang: LangSchema,
+  village: LiveVillageSchema.nullable(),
+  landmarks: z.array(LandmarkSchema).max(1000).default([]),
+});
 
-export function createApp(webDist = path.resolve(__dirname, "../../web/dist")) {
+export interface AppOptions {
+  /** Inject a geo service (tests stub fetch through it). */
+  geo?: GeoService;
+}
+
+export function createApp(webDist = path.resolve(__dirname, "../../web/dist"), opts: AppOptions = {}) {
+  const geo = opts.geo ?? createGeoService();
   const app = express();
   app.disable("x-powered-by");
   app.use((_req, res, next) => {
@@ -26,6 +65,7 @@ export function createApp(webDist = path.resolve(__dirname, "../../web/dist")) {
     next();
   });
   app.use(express.json({ limit: "30mb" }));
+  app.use("/api/geo", geoRouter(geo));
 
   const bad = (res: express.Response, err: z.ZodError) =>
     res.status(400).json({ error: err.issues.map((i) => `${i.path.join(".")}: ${i.message}`).join("; ") });
@@ -58,8 +98,25 @@ export function createApp(webDist = path.resolve(__dirname, "../../web/dist")) {
     }
   });
 
+  app.post("/api/live/understand", async (req, res) => {
+    const p = LiveUnderstandBody.safeParse(req.body);
+    if (!p.success) return void bad(res, p.error);
+    const { text, lang, village, landmarks } = p.data;
+    try {
+      res.json(await liveUnderstand(text, lang, village, landmarks as Parameters<typeof liveUnderstand>[3]));
+    } catch (e) {
+      console.error("live understand failed:", e instanceof Error ? e.message : e);
+      res.status(500).json({ error: "live understand failed" });
+    }
+  });
+
   app.get("/api/memory", (_req, res) => res.json(listMemory()));
   app.post("/api/memory", (req, res) => {
+    if (req.body && req.body.scenarioId === "LIVE") {
+      const lp = LiveMemoryBody.safeParse(req.body);
+      if (!lp.success) return void bad(res, lp.error);
+      return void res.json(upsertLiveMemory(lp.data.landmarkId, lp.data.label, lp.data.pos, lp.data.village));
+    }
     const p = MemoryBody.safeParse(req.body);
     if (!p.success) return void bad(res, p.error);
     const entry = upsertMemory(p.data.scenarioId, p.data.landmarkId);

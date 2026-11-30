@@ -2,6 +2,7 @@ import type { Extraction, LandmarkKind, Scenario } from "./types";
 import { normalize, tokenize } from "./normalize";
 import { findAlias, findFuzzyNative, isNonLatin, similarity } from "./match";
 import { KIND_WORDS, RELATION_WORDS } from "./seed/lexicon";
+import { extractLive } from "./live/extract";
 
 type Relation = Extraction["relations"][number];
 
@@ -9,6 +10,8 @@ type Relation = Extraction["relations"][number];
  * Deterministic rule-based extractor (primary). Pure function.
  */
 export function extractRules(input: string, scenario: Scenario): Extraction {
+  // Live (OpenStreetMap) scenarios use the live extractor; scripted ones are unchanged.
+  if (scenario.live) return extractLive(input, scenario);
   const full = normalize(input);
 
   // 1-2. Village first, then strip the matched span so e.g. "kadavu" inside

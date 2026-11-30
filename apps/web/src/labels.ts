@@ -1,4 +1,4 @@
-import type { Lang, Scenario } from "@pata/core";
+import type { Lang, Scenario, ScriptedScenarioId } from "@pata/core";
 
 /** Badge text on scenario cards (native name for non-Hindi languages, per spec). */
 export const LANG_BADGE: Record<Lang, string> = { hi: "Hindi", ta: "தமிழ்", ml: "മലയാളം", en: "English" };
@@ -14,7 +14,7 @@ export const TTS_LANG: Record<Lang, string> = { en: "en-IN", hi: "hi-IN", ta: "t
 
 export const SCENARIO_IDS: Scenario["id"][] = ["A", "B", "C"];
 
-export function isScenarioId(x: string | undefined): x is Scenario["id"] {
+export function isScenarioId(x: string | undefined): x is ScriptedScenarioId {
   return x === "A" || x === "B" || x === "C";
 }
 
@@ -35,6 +35,7 @@ export const LANG_NAME: Record<Lang, string> = { hi: "Hindi", ta: "Tamil", ml: "
 
 /** Fictional, masked caller numbers for the incoming-call card. */
 export const CALLER_LINE: Record<Scenario["id"], string> = {
+  LIVE: "Live call",
   A: "+91 98••• ••417",
   B: "+91 94••• ••082",
   C: "+91 70••• ••659",

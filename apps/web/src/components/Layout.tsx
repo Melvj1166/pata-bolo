@@ -47,9 +47,11 @@ export function Header() {
 }
 
 export function Footer() {
+  const wispr = useStore((s) => s.config.wisprEnabled && !s.liveDisabled);
   return (
     <footer className="shrink-0 px-6 pb-2 text-center text-xs text-muted/70">
-      Powered by Wispr Flow · Fictional demo data
+      {wispr ? "Voice: Wispr Flow" : "Voice: browser speech recognition"} · Map data © OpenStreetMap contributors · Practice
+      scenarios use fictional data
     </footer>
   );
 }

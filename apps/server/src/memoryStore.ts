@@ -1,15 +1,17 @@
 import fs from "fs";
 import path from "path";
-import { getScenario, type LatLng, type Scenario } from "@pata/core";
+import { getScenario, type LatLng, type ScenarioId, type ScriptedScenarioId } from "@pata/core";
 
 export interface MemoryEntry {
   id: string;
-  scenarioId: Scenario["id"];
+  scenarioId: ScenarioId;
   landmarkId: string;
   label: string;
   pos: LatLng;
   confirmedCount: number;
   lastConfirmedAt: number;
+  /** Live entries only: village / town display name. */
+  village?: string;
 }
 
 export function dataDir(): string {
@@ -40,7 +42,7 @@ export function listMemory(): MemoryEntry[] {
 
 /** Returns null if scenario/landmark is unknown. */
 export function upsertMemory(
-  scenarioId: Scenario["id"],
+  scenarioId: ScriptedScenarioId,
   landmarkId: string,
   now = Date.now(),
 ): MemoryEntry | null {
@@ -61,6 +63,31 @@ export function upsertMemory(
     };
     entries.push(entry);
   }
+  entry.confirmedCount += 1;
+  entry.lastConfirmedAt = now;
+  writeAtomic(entries);
+  return entry;
+}
+
+/**
+ * Live (OpenStreetMap) entry: the client supplies label, position and village,
+ * because live landmarks are not known to the server. Re-confirming updates them.
+ */
+export function upsertLiveMemory(
+  landmarkId: string,
+  label: string,
+  pos: LatLng,
+  village: string,
+  now = Date.now(),
+): MemoryEntry {
+  const entries = listMemory();
+  const id = `LIVE:${landmarkId}`;
+  let entry = entries.find((e) => e.id === id);
+  if (!entry) {
+    entry = { id, scenarioId: "LIVE", landmarkId, label, pos, confirmedCount: 0, lastConfirmedAt: now, village };
+    entries.push(entry);
+  }
+  Object.assign(entry, { label, pos, village });
   entry.confirmedCount += 1;
   entry.lastConfirmedAt = now;
   writeAtomic(entries);

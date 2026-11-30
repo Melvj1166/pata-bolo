@@ -3,7 +3,11 @@ export type LatLng = { lat: number; lng: number };
 
 export type LandmarkKind =
   | "temple" | "church" | "school" | "rice_mill" | "pond" | "bus_stand"
-  | "water_tank" | "banyan" | "ferry" | "residence";
+  | "water_tank" | "banyan" | "ferry" | "residence"
+  // Live mode (OpenStreetMap) kinds; additive, the seed scenarios never use them.
+  | "mosque" | "gurudwara" | "college" | "hospital" | "pharmacy" | "bank" | "atm"
+  | "post_office" | "police" | "market" | "railway_station" | "fuel_station"
+  | "well" | "bridge" | "river" | "community_centre" | "townhall" | "cinema" | "park";
 
 export interface Landmark {
   id: string;                 // e.g. "A_hanuman"
@@ -22,8 +26,23 @@ export interface ScriptedTurn {
 
 export interface QuestionText { native: string; roman: string; en: string; }
 
+/** Scripted seed scenario ids. */
+export type ScriptedScenarioId = "A" | "B" | "C";
+/** "LIVE" = a scenario built at runtime from OpenStreetMap data (makeLiveScenario). */
+export type ScenarioId = ScriptedScenarioId | "LIVE";
+
+/** Extra data carried only by live scenarios (makeLiveScenario). */
+export interface LiveInfo {
+  /** Kinds with >= 2 instances in the area (excluding residence). */
+  ambiguousKinds: LandmarkKind[];
+  /** All kinds present in the area. */
+  presentKinds: LandmarkKind[];
+  /** Village names per language for question text (from OSM name:xx tags), plus "local". */
+  villageNames: Record<string, string>;
+}
+
 export interface Scenario {
-  id: "A" | "B" | "C";
+  id: ScenarioId;
   title: string;
   lang: Lang;                 // caller language
   callerStory: string;        // one line for the scenario card
@@ -31,13 +50,15 @@ export interface Scenario {
   callerGpsLabel: string;     // "Hyderabad" | "Chennai" | "No caller GPS (feature phone)"
   village: { id: string; names: string[]; centre: LatLng; display: string };
   landmarks: Landmark[];
-  anchorKind: LandmarkKind;   // the ambiguous landmark type (temple/church)
+  anchorKind: LandmarkKind;   // the ambiguous landmark type (temple/church); live: first ambiguous kind (informational)
   targetResidenceId: string;
   ambulanceStart: LatLng;
   turns: ScriptedTurn[];      // exactly 4: three location turns + final "yes"
   questions: { ambiguousAnchor: QuestionText; houseDirection: QuestionText };
   readback: { native: string; en: string };
   driverDirections: Partial<Record<Lang, string>>; // en + hi + scenario lang
+  /** Present only on live scenarios. extractRules / applyTurn switch to the live logic when set. */
+  live?: LiveInfo;
 }
 
 export interface Extraction {
@@ -48,10 +69,17 @@ export interface Extraction {
   unclearWords: string[];
   translationEn: string | null;
   source: "rules" | "llm";
+  // ---- live mode only (absent on scripted extractions) ----
+  /** House descriptor heard ("neela gate", "பச்சை கதவு"), or null. */
+  houseFeature?: string | null;
+  /** Place name to geocode when the village is not known / not matched, or null. */
+  villageQuery?: string | null;
+  /** Kind words heard, grouped by word (a word like ml "palli" maps to [church, mosque]); pos = token index. */
+  kindGroups?: { kinds: LandmarkKind[]; pos: number }[];
 }
 
 export interface CallState {
-  scenarioId: Scenario["id"];
+  scenarioId: ScenarioId;
   turnsText: { text: string; en: string | null; unclear: string[] }[];
   villageFound: boolean;
   anchorResolvedId: string | null;  // which temple/church instance
@@ -68,4 +96,9 @@ export interface CallState {
   questionsAsked: number;
   startedAt: number;                // ms timestamp of first turn (0 = not started)
   pinnedAt: number | null;          // ms timestamp when confidence first reached >= 80
+  // ---- live mode only (absent on scripted states) ----
+  /** Kind group of the anchor the caller is talking about (e.g. ["temple"] or ["church","mosque"]). */
+  anchorKinds?: LandmarkKind[];
+  /** House descriptor heard so far (scores +30 only once an anchor is resolved). */
+  houseFeature?: string | null;
 }

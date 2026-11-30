@@ -1,10 +1,11 @@
-import type { CallState, Extraction, LatLng, Scenario } from "./types";
+import type { CallState, Extraction, LatLng, Scenario, ScenarioId } from "./types";
 import { haversineKm } from "./geo";
 import { findAlias } from "./match";
 import { normalize, tokenize } from "./normalize";
 import { YES_WORDS } from "./seed/lexicon";
+import { applyLiveTurn } from "./live/scoring";
 
-export function initialCallState(scenarioId: Scenario["id"]): CallState {
+export function initialCallState(scenarioId: ScenarioId): CallState {
   return {
     scenarioId,
     turnsText: [],
@@ -38,7 +39,8 @@ export function isEmptyExtraction(ex: Extraction): boolean {
     ex.villageId === null &&
     ex.kindsMentioned.length === 0 &&
     ex.instanceIds.length === 0 &&
-    ex.relations.length === 0
+    ex.relations.length === 0 &&
+    !ex.houseFeature
   );
 }
 
@@ -70,6 +72,7 @@ export function applyTurn(
 ): CallState {
   const kind = text === undefined ? (isEmptyExtraction(ex) ? "empty" : "ok") : classifyTurn(text, ex);
   if (kind !== "ok") return state;
+  if (scenario.live) return applyLiveTurn(state, ex, scenario, now, text ?? "");
 
   const byId = new Map(scenario.landmarks.map((l) => [l.id, l]));
   const anchors = scenario.landmarks.filter((l) => l.kind === scenario.anchorKind);
