@@ -219,6 +219,22 @@ export default function Home() {
             ))}
           </div>
 
+          <button
+            type="button"
+            data-testid="live-mode-card"
+            onClick={() => {
+              useStore.getState().setLiveScenario(null);
+              navigate("/live");
+            }}
+            className="mt-6 flex w-full flex-col items-start rounded-2xl border border-ok/50 bg-panel p-6 text-left transition-colors duration-300 hover:border-ok hover:bg-ok/[0.06]"
+          >
+            <span className="text-xl font-semibold text-ok">Any place in India (live) →</span>
+            <span className="mt-2 text-muted">Search any village, town or locality and take a call with its real landmarks.</span>
+            <span className="mt-2 text-sm text-muted/80">
+              Uses OpenStreetMap data. Landmark coverage varies; rural areas may be sparse.
+            </span>
+          </button>
+
           <p className="mt-6 text-sm text-muted/80">
             Fictional demo data: every village, caller and phone number here is made up.
           </p>

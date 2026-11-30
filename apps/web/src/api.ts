@@ -1,5 +1,5 @@
 import { extractRules, getScenario } from "@pata/core";
-import type { Extraction, Lang, LatLng, Scenario } from "@pata/core";
+import type { Extraction, Landmark, Lang, LatLng, Scenario } from "@pata/core";
 
 export interface AppConfig {
   wisprEnabled: boolean;
@@ -13,6 +13,7 @@ export interface MemoryEntry {
   label: string;
   pos: LatLng;
   confirmedCount: number;
+  village?: string;
   lastConfirmedAt: number | string;
 }
 
@@ -63,6 +64,28 @@ function isExtraction(x: unknown): x is Extraction {
 
 /** Server understanding, falling back to client-side rules if the server is down or invalid. */
 export async function understand(scenario: Scenario, text: string, lang: Lang): Promise<Extraction> {
+  if (scenario.live) {
+    try {
+      const v = scenario.village;
+      const res = await request<{ extraction?: unknown }>(
+        "/api/live/understand",
+        {
+          method: "POST",
+          body: JSON.stringify({
+            text,
+            lang,
+            village: { id: v.id, name: v.display.split(",")[0], lat: v.centre.lat, lng: v.centre.lng, aliases: v.names },
+            landmarks: scenario.landmarks,
+          }),
+        },
+        15000,
+      );
+      if (isExtraction(res.extraction)) return res.extraction;
+    } catch {
+      // fall through to rules
+    }
+    return extractRules(text, scenario);
+  }
   try {
     const ex = await request<unknown>("/api/understand", {
       method: "POST",
@@ -93,6 +116,59 @@ export async function fetchMemory(): Promise<MemoryEntry[]> {
 export async function saveMemory(scenarioId: Scenario["id"], landmarkId: string): Promise<void> {
   await request<unknown>("/api/memory", { method: "POST", body: JSON.stringify({ scenarioId, landmarkId }) });
 }
+
+export async function saveLiveMemory(landmarkId: string, label: string, pos: LatLng, village: string): Promise<void> {
+  await request<unknown>("/api/memory", {
+    method: "POST",
+    body: JSON.stringify({ scenarioId: "LIVE", landmarkId, label, pos, village }),
+  });
+}
+
+export interface GeoPlace {
+  id: string;
+  name: string;
+  display: string;
+  lat: number;
+  lng: number;
+  type?: string;
+  state?: string | null;
+  district?: string | null;
+  aliases?: string[];
+  nameByLang?: Record<string, string>;
+}
+
+export class GeoError extends Error {
+  constructor(
+    message: string,
+    public retryable: boolean,
+  ) {
+    super(message);
+  }
+}
+
+async function geoGet<T>(path: string, timeoutMs: number): Promise<T> {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const res = await fetch(path, { signal: ctrl.signal });
+    const body = (await res.json().catch(() => null)) as unknown;
+    if (!res.ok) {
+      const b = body as { error?: string; retryable?: boolean } | null;
+      throw new GeoError(b?.error ?? `Request failed (${res.status})`, b?.retryable ?? true);
+    }
+    return body as T;
+  } catch (e) {
+    if (e instanceof GeoError) throw e;
+    throw new GeoError(ctrl.signal.aborted ? "Timed out" : "Network error", true);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const geoSearch = (q: string) => geoGet<GeoPlace[]>(`/api/geo/search?q=${encodeURIComponent(q)}`, 15000);
+export const geoLandmarks = (lat: number, lng: number) => geoGet<Landmark[]>(`/api/geo/landmarks?lat=${lat}&lng=${lng}`, 35000);
+export const geoNearestHospital = (lat: number, lng: number) =>
+  geoGet<{ landmark: Landmark | null }>(`/api/geo/nearest?kind=hospital&lat=${lat}&lng=${lng}`, 15000);
 
 export async function resetMemory(): Promise<void> {
   await request<unknown>("/api/memory", { method: "DELETE" });

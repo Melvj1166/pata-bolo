@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { SCENARIOS, applyTurn, classifyTurn, getScenario, initialCallState } from "@pata/core";
+import { SCENARIOS, applyTurn, classifyTurn, getScenario, initialCallState, liveVillageExtraction } from "@pata/core";
 import type { CallState, Extraction, LatLng, Scenario } from "@pata/core";
 import type { AppConfig } from "./api";
 
@@ -35,7 +35,11 @@ interface Replay {
 export function replay(scenario: Scenario, turns: DisplayTurn[], manualVillage = false): Replay {
   let state = initialCallState(scenario.id);
   const firstOk = turns.find((t) => t.kind === "ok");
-  if (manualVillage && firstOk) {
+  // Live mode: the call-taker picked the village from search, so it counts (+20).
+  if (scenario.live) {
+    state = { ...applyTurn(state, liveVillageExtraction(scenario), scenario, turns[0]?.at ?? Date.now()), turnsText: [] };
+  }
+  if (manualVillage && firstOk && !scenario.live) {
     const ex: Extraction = {
       villageId: scenario.village.id,
       kindsMentioned: [],
@@ -67,6 +71,8 @@ interface StoreState {
   liveDisabled: boolean;
   scenarios: Scenario[];
   scenarioId: ScenarioId;
+  /** The dynamic scenario built in live mode (OSM place + landmarks). */
+  liveScenario: Scenario | null;
   turns: DisplayTurn[];
   call: CallState;
   callerConfirmed: boolean;
@@ -83,6 +89,7 @@ interface StoreState {
   setConfig: (c: AppConfig) => void;
   setScenarios: (s: Scenario[]) => void;
   disableLive: () => void;
+  setLiveScenario: (s: Scenario | null) => void;
   scenario: () => Scenario;
   resetCall: (id?: ScenarioId) => void;
   /** Returns the turn classification so callers can react ("empty" shows a toast). */
@@ -106,6 +113,7 @@ export const useStore = create<StoreState>((set, get) => ({
   liveDisabled: false,
   scenarios: SCENARIOS,
   scenarioId: "A",
+  liveScenario: null,
   turns: [],
   call: initialCallState("A"),
   callerConfirmed: false,
@@ -120,14 +128,20 @@ export const useStore = create<StoreState>((set, get) => ({
   setConfig: (config) => set({ config, configLoaded: true }),
   setScenarios: (scenarios) => set({ scenarios }),
   disableLive: () => set({ liveDisabled: true }),
-  scenario: () => get().scenarios.find((s) => s.id === get().scenarioId) ?? getScenario(get().scenarioId),
+  setLiveScenario: (liveScenario) => set({ liveScenario }),
+  scenario: () => {
+    const live = get().liveScenario;
+    if (get().scenarioId === "LIVE" && live) return live;
+    return get().scenarios.find((s) => s.id === get().scenarioId) ?? getScenario(get().scenarioId);
+  },
 
   resetCall: (id) => {
     const scenarioId = id ?? get().scenarioId;
     set({
       scenarioId,
       turns: [],
-      call: initialCallState(scenarioId),
+      call:
+        scenarioId === "LIVE" && get().liveScenario ? replay(get().liveScenario!, []).state : initialCallState(scenarioId),
       callerConfirmed: false,
       dispatched: false,
       manualPin: null,

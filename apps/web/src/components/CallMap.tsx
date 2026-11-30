@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from "react";
 import L from "leaflet";
 import { MapContainer, Marker, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { haversineKm } from "@pata/core";
 import type { CallState, LatLng, Landmark, Scenario } from "@pata/core";
 import { INDIA_CENTRE, OSM_ATTRIBUTION, OSM_URL, dotIcon, landmarkIcon, pinIcon } from "./mapIcons";
 
@@ -137,7 +138,16 @@ function PatientPin({ pos, dispatched, onDrag }: { pos: LatLng; dispatched: bool
 
 export default function CallMap({ scenario, call, estimate, dispatched, onPinDrag }: Props) {
   const gpsIcon = useMemo(() => dotIcon("#EF4444", "caller-gps-marker"), []);
-  const showPin = estimate !== null && call.confidence >= 50;
+  const showPin = estimate !== null && (call.confidence >= 50 || !!scenario.live);
+  // Live mode: cap markers to the ~60 nearest the village plus every candidate / greyed instance.
+  const shown = useMemo(() => {
+    if (!scenario.live) return scenario.landmarks;
+    const c = scenario.village.centre;
+    const keep = new Set([...call.candidates, ...call.greyed, ...(call.anchorResolvedId ? [call.anchorResolvedId] : [])]);
+    const near = [...scenario.landmarks].sort((a, b) => haversineKm(c, a.pos) - haversineKm(c, b.pos)).slice(0, 60);
+    near.forEach((l) => keep.add(l.id));
+    return scenario.landmarks.filter((l) => keep.has(l.id));
+  }, [scenario, call.candidates, call.greyed, call.anchorResolvedId]);
 
   return (
     <div className="relative h-full w-full overflow-hidden rounded-xl" data-testid="map">
@@ -151,7 +161,7 @@ export default function CallMap({ scenario, call, estimate, dispatched, onPinDra
             </Tooltip>
           </Marker>
         )}
-        {scenario.landmarks.map((lm) => (
+        {shown.map((lm) => (
           <LandmarkMarker
             key={lm.id}
             lm={lm}
@@ -172,7 +182,7 @@ export default function CallMap({ scenario, call, estimate, dispatched, onPinDra
         </div>
       )}
       <div className="pointer-events-none absolute bottom-1 left-2 z-[1000] rounded bg-bg/80 px-2 py-0.5 text-xs text-muted">
-        Fictional demo data
+        {scenario.live ? "© OpenStreetMap contributors" : "Fictional demo data"}
       </div>
     </div>
   );

@@ -22,6 +22,7 @@ function relativeTime(t: number | string): string {
 }
 
 function villageOf(e: MemoryEntry): string {
+  if (e.scenarioId === "LIVE") return e.village ?? "Live place";
   try {
     return getScenario(e.scenarioId).village.display;
   } catch {
@@ -148,7 +149,7 @@ export default function Memory() {
               ))}
             </MapContainer>
             <div className="pointer-events-none absolute bottom-1 left-2 z-[1000] rounded bg-bg/80 px-2 py-0.5 text-xs text-muted">
-              Fictional demo data
+              {list.some((e) => e.scenarioId === "LIVE") ? "© OpenStreetMap contributors · seed entries are fictional" : "Fictional demo data"}
             </div>
           </div>
         </Panel>

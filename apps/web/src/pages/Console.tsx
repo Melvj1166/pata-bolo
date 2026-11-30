@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { haversineKm } from "@pata/core";
-import type { Scenario } from "@pata/core";
+import { buildLiveQuestion, buildLiveReadback, haversineKm } from "@pata/core";
+import type { Scenario, ScriptedScenarioId } from "@pata/core";
 import CallMap from "../components/CallMap";
 import TurnView from "../components/TurnView";
 import IncomingCall from "../components/IncomingCall";
@@ -12,7 +12,8 @@ import VoiceDock, { RECOG_OPTIONS } from "../components/VoiceDock";
 import type { EngineName, RecogLang } from "../components/VoiceDock";
 import VoiceTest from "../components/VoiceTest";
 import { Panel } from "../components/Layout";
-import { saveMemory, understand } from "../api";
+import { saveLiveMemory, saveMemory, understand } from "../api";
+import LivePlace from "./LivePlace";
 import { useEffectiveEstimate, useStore } from "../store";
 import { LANG_LABEL, LANG_NAME, SPEECH_LANG, capitalise, isScenarioId, mmss } from "../labels";
 import { useBrowserSpeech } from "../voice/useBrowserSpeech";
@@ -51,10 +52,27 @@ function loadRecogLang(): RecogLang {
   return "scenario";
 }
 
-export default function Console() {
-  const { scenarioId } = useParams();
+export default function Console({ live = false }: { live?: boolean }) {
+  const params = useParams();
   const current = useStore((s) => s.scenarioId);
   const resetCall = useStore((s) => s.resetCall);
+  const liveScenario = useStore((s) => s.liveScenario);
+  if (live || params.scenarioId === "LIVE") {
+    if (!liveScenario || current !== "LIVE") return <LivePlace />;
+    return <ConsoleInner key={liveScenario.village.id} />;
+  }
+  return <ScriptedConsole scenarioId={params.scenarioId} current={current} resetCall={resetCall} />;
+}
+
+function ScriptedConsole({
+  scenarioId,
+  current,
+  resetCall,
+}: {
+  scenarioId: string | undefined;
+  current: string;
+  resetCall: (id?: ScriptedScenarioId) => void;
+}) {
   const valid = isScenarioId(scenarioId);
 
   useEffect(() => {
@@ -205,12 +223,27 @@ function ConsoleInner() {
     if (s.call.confidence < 80 || s.dispatched) return;
     const ids = [s.call.residenceId, s.call.anchorResolvedId].filter((x): x is string => x !== null);
     setDispatched(true);
+    if (scenario.live) {
+      const pos = s.manualPin ?? s.call.estimate;
+      const anchor = scenario.landmarks.find((l) => l.id === s.call.anchorResolvedId);
+      const village = scenario.village.display;
+      try {
+        if (anchor) await saveLiveMemory(anchor.id, anchor.name.en ?? anchor.name.local ?? anchor.id, anchor.pos, village);
+        if (s.manualPin && pos) {
+          const id = `house_${pos.lat.toFixed(5)}_${pos.lng.toFixed(5)}`;
+          await saveLiveMemory(id, `House${s.call.houseFeature ? ` (${s.call.houseFeature})` : ""}`, pos, village);
+        }
+      } catch {
+        toast("Could not save to Landmark Memory (server unavailable)", "warn");
+      }
+      return;
+    }
     try {
       for (const id of ids) await saveMemory(scenario.id, id);
     } catch {
       toast("Could not save to Landmark Memory (server unavailable)", "warn");
     }
-  }, [scenario.id, setDispatched, toast]);
+  }, [scenario, setDispatched, toast]);
 
   const editTurn = useCallback(
     async (id: number, text: string) => {
@@ -244,7 +277,7 @@ function ConsoleInner() {
       if (k === "n") void playNext();
       else if (k === "r") reset();
       else if (k === "d") void dispatch();
-      else if (k === "p") setPracticeOpen((o) => !o);
+      else if (k === "p" && !scenario.live) setPracticeOpen((o) => !o);
       else if (k === "escape") setPracticeOpen(false);
       else if (k === "1") navigate("/console/A");
       else if (k === "2") navigate("/console/B");
@@ -298,7 +331,12 @@ function ConsoleInner() {
         <div className="flex min-h-0 flex-col gap-3">
           <Panel className="relative min-h-0 flex-1 overflow-hidden" testId="map-panel">
             <CallMap scenario={scenario} call={call} estimate={estimate} dispatched={dispatched} onPinDrag={setManualPin} />
-            <PracticeDrawer scenario={scenario} open={practiceOpen} turnsDone={turns.length} onClose={() => setPracticeOpen(false)} />
+            {scenario.live && (
+              <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-lg bg-bg/90 px-3 py-1.5 text-sm text-amber shadow">
+                Houses are not on the map. Drag the pin to the house.
+              </div>
+            )}
+            {!scenario.live && <PracticeDrawer scenario={scenario} open={practiceOpen} turnsDone={turns.length} onClose={() => setPracticeOpen(false)} />}
           </Panel>
           <VoiceDock
             engine={voice}
@@ -368,7 +406,7 @@ function CallBar(props: {
         {scenario.callerGps ? `Caller GPS: ${scenario.callerGpsLabel}` : "No caller GPS"}
       </span>
       <span className="ml-auto flex items-center gap-2">
-        <button
+        {!scenario.live && <button
           type="button"
           data-testid="practice-toggle"
           aria-pressed={props.practiceOpen}
@@ -376,7 +414,7 @@ function CallBar(props: {
           className={`btn-quiet ${props.practiceOpen ? "bg-accent/15 text-accent" : ""}`}
         >
           Practice script <kbd className="kbd">P</kbd>
-        </button>
+        </button>}
         {props.tools}
       </span>
     </div>
@@ -435,13 +473,20 @@ function CallAssist(props: {
   const villageMissing =
     !call.villageFound &&
     turns.some((t) => t.kind === "ok" && (t.ex.kindsMentioned.length > 0 || t.ex.instanceIds.length > 0));
-  if (call.anchorMentioned) chips.push({ key: "landmark", label: `Landmark: ${scenario.anchorKind}`, tone: "amber" });
+  const anchorKindLabel = scenario.live ? (call.anchorKinds ?? []).join("/") || "landmark" : scenario.anchorKind;
+  if (call.anchorMentioned) chips.push({ key: "landmark", label: `Landmark: ${anchorKindLabel}`, tone: "amber" });
   if (call.anchorResolvedId)
     chips.push({ key: "resolved", label: `Resolved: ${byId.get(call.anchorResolvedId)?.name.en ?? ""}`, tone: "ok" });
   if (relations.length > 0) chips.push({ key: "relation", label: `Relation: ${relations.join(" · ")}`, tone: "accent" });
   if (house) chips.push({ key: "house", label: `House: ${house}`, tone: "ok" });
+  if (scenario.live && call.houseFeature) chips.push({ key: "house", label: `House: ${call.houseFeature}`, tone: "ok" });
 
-  const q = call.nextQuestion ? scenario.questions[call.nextQuestion] : null;
+  const q = call.nextQuestion
+    ? scenario.live
+      ? buildLiveQuestion(scenario, call, call.nextQuestion as "ambiguousAnchor" | "houseDirection")
+      : scenario.questions[call.nextQuestion]
+    : null;
+  const readback = scenario.live ? buildLiveReadback(scenario, call) : scenario.readback;
   const dot = { ok: "bg-ok", amber: "bg-amber", accent: "bg-accent" } as const;
 
   return (
@@ -585,9 +630,9 @@ function CallAssist(props: {
             </SectionLabel>
             <div className="rounded-xl border-l-[3px] border-ok bg-ok/[0.06] px-4 py-3">
               <p lang={scenario.lang} className="text-lg leading-snug">
-                {scenario.readback.native}
+                {readback.native}
               </p>
-              <p className="mt-1 text-sm text-muted">{scenario.readback.en}</p>
+              <p className="mt-1 text-sm text-muted">{readback.en}</p>
             </div>
           </div>
         )}

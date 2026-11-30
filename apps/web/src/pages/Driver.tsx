@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import L from "leaflet";
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
-import { getScenario, haversineKm } from "@pata/core";
+import { buildLiveDirections, getScenario, haversineKm } from "@pata/core";
 import type { Lang, LatLng } from "@pata/core";
 import { useStore } from "../store";
 import { LANG_LABEL, TTS_LANG, isScenarioId } from "../labels";
@@ -32,13 +32,21 @@ function loadVoices(): Promise<SpeechSynthesisVoice[]> {
 
 export default function Driver() {
   const { scenarioId } = useParams();
+  const live = useStore((s) => (s.scenarioId === "LIVE" ? s.liveScenario : null));
+  if (scenarioId === "LIVE") return live ? <DriverInner id="LIVE" /> : <Navigate to="/live" replace />;
   if (!isScenarioId(scenarioId)) return <Navigate to="/" replace />;
   return <DriverInner id={scenarioId} />;
 }
 
-function DriverInner({ id }: { id: "A" | "B" | "C" }) {
+function DriverInner({ id }: { id: "A" | "B" | "C" | "LIVE" }) {
   const scenarios = useStore((s) => s.scenarios);
-  const scenario = scenarios.find((s) => s.id === id) ?? getScenario(id);
+  const liveScenario = useStore((s) => s.liveScenario);
+  const call = useStore((s) => s.call);
+  const scenario = id === "LIVE" && liveScenario ? liveScenario : (scenarios.find((s) => s.id === id) ?? getScenario(id));
+  const directions = useMemo(
+    () => (scenario.live ? buildLiveDirections(scenario, call) : scenario.driverDirections),
+    [scenario, call],
+  );
   const storeScenario = useStore((s) => s.scenarioId);
   const manual = useStore((s) => s.manualPin);
   const estimate = useStore((s) => s.call.estimate);
@@ -46,19 +54,19 @@ function DriverInner({ id }: { id: "A" | "B" | "C" }) {
   const toast = useStore((s) => s.toast);
 
   // Patient position: this call's pin if it belongs to this scenario, else the seed residence.
-  const residence = scenario.landmarks.find((l) => l.id === scenario.targetResidenceId)!;
-  const patient: LatLng = (storeScenario === id ? (manual ?? estimate) : null) ?? residence.pos;
+  const residence = scenario.landmarks.find((l) => l.id === scenario.targetResidenceId);
+  const patient: LatLng = (storeScenario === id ? (manual ?? estimate) : null) ?? residence?.pos ?? scenario.village.centre;
   const start = scenario.ambulanceStart;
   const km = haversineKm(start, patient);
 
   const langs = useMemo(() => {
     const list: Lang[] = ["en", "hi"];
     if (!list.includes(scenario.lang)) list.push(scenario.lang);
-    return list.filter((l) => scenario.driverDirections[l]);
-  }, [scenario]);
+    return list.filter((l) => directions[l]);
+  }, [scenario, directions]);
   const [lang, setLang] = useState<Lang>(langs.includes(scenario.lang) ? scenario.lang : "en");
   const [speaking, setSpeaking] = useState(false);
-  const text = scenario.driverDirections[lang] ?? scenario.driverDirections.en ?? "";
+  const text = directions[lang] ?? directions.en ?? "";
 
   const ambIcon = useMemo(() => pinIcon("amb", "ambulance-marker"), []);
   const patIcon = useMemo(() => pinIcon(dispatched ? "green" : "blue", "driver-patient-pin"), [dispatched]);

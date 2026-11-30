@@ -24,6 +24,7 @@ export default function App() {
         <main className="min-h-0 flex-1 overflow-auto">
           <Routes>
             <Route path="/" element={<Home />} />
+            <Route path="/live" element={<Console live />} />
             <Route path="/console/:scenarioId" element={<Console />} />
             <Route path="/driver/:scenarioId" element={<Driver />} />
             <Route path="/memory" element={<Memory />} />
