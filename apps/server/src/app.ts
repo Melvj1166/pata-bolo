@@ -34,6 +34,9 @@ const LandmarkSchema = z.object({
   instanceAliases: z.array(z.string().max(300)).max(60),
   featureAliases: z.array(z.string().max(300)).max(60).optional(),
   pos: LatLngSchema,
+  // Live additive fields (osm.ts): synthesised name flag, road polylines.
+  synthetic: z.boolean().optional(),
+  line: z.array(z.array(LatLngSchema).max(400)).max(40).optional(),
 });
 const LiveVillageSchema = z.object({
   id: z.string().min(1).max(120),

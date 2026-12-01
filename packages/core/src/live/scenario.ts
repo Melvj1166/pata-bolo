@@ -1,7 +1,7 @@
 import type { CallState, Extraction, Lang, Landmark, LandmarkKind, LatLng, QuestionText, Scenario } from "../types";
-import { haversineKm } from "../geo";
+import { haversineKm, landmarkDistanceM } from "../geo";
 import { toLatinTitle } from "../translit";
-import { KIND_LABELS, KIND_TIER } from "../seed/liveLexicon";
+import { KIND_LABELS, KIND_TIER, REFERENCE_ONLY_KINDS } from "../seed/liveLexicon";
 import { distinctiveKeys } from "./names";
 
 export interface LiveVillageInput {
@@ -38,10 +38,10 @@ export function inScript(s: string | undefined, lang: Lang): boolean {
   return !!s && SCRIPT_RE[lang].test(s);
 }
 
-/** Kinds with >= 2 instances among the landmarks (residence excluded). */
+/** Kinds with >= 2 instances among the landmarks (residence and reference-only kinds excluded). */
 export function ambiguousKinds(landmarks: Landmark[]): LandmarkKind[] {
   const counts = new Map<LandmarkKind, number>();
-  for (const l of landmarks) if (l.kind !== "residence") counts.set(l.kind, (counts.get(l.kind) ?? 0) + 1);
+  for (const l of landmarks) if (l.kind !== "residence" && !REFERENCE_ONLY_KINDS.includes(l.kind)) counts.set(l.kind, (counts.get(l.kind) ?? 0) + 1);
   return [...counts].filter(([, n]) => n >= 2).map(([k]) => k).sort((a, b) => KIND_TIER[a] - KIND_TIER[b]);
 }
 
@@ -78,7 +78,7 @@ export function makeLiveScenario(input: LiveScenarioInput): Scenario {
     callerGpsLabel: input.callerGpsLabel ?? (input.callerGps ? "Caller GPS" : "No caller GPS"),
     village: { id: village.id, names, centre, display },
     landmarks,
-    anchorKind: amb[0] ?? present.sort((a, b) => KIND_TIER[a] - KIND_TIER[b])[0] ?? "temple",
+    anchorKind: amb[0] ?? present.filter((k) => !REFERENCE_ONLY_KINDS.includes(k)).sort((a, b) => KIND_TIER[a] - KIND_TIER[b])[0] ?? "temple",
     targetResidenceId: "",
     ambulanceStart: input.ambulanceStart ?? { lat: centre.lat - 0.016, lng: centre.lng - 0.016 },
     turns: [],
@@ -162,11 +162,12 @@ const NUM: Record<Exclude<Lang, "en">, Record<number, [string, string]>> = {
 };
 const num = (lang: Lang, n: number): [string, string] => (lang === "en" ? [String(n), String(n)] : NUM[lang][n] ?? [String(n), String(n)]);
 
-const dist = (a: Landmark, b: Landmark): number => haversineKm(a.pos, b.pos) * 1000;
+/** Metres between two landmarks; to the line when one of them is a road. */
+const dist = (a: Landmark, b: Landmark): number => (a.line?.length ? landmarkDistanceM(b.pos, a) : landmarkDistanceM(a.pos, b));
 
-/** Label for a reference landmark: its name, or "the <kind>" when the name is generic and the kind unique. */
+/** Label for a reference landmark: its name, or "the <kind>" when the name is generic (or synthesised) and the kind unique. */
 function refLabel(sc: Scenario, lm: Landmark, lang: Lang): Label | null {
-  if (distinctiveKeys(Object.values(lm.name).join(" ")).length > 0) return landmarkLabel(lm, lang);
+  if (!lm.synthetic && distinctiveKeys(Object.values(lm.name).join(" ")).length > 0) return landmarkLabel(lm, lang);
   const unique = sc.landmarks.filter((l) => l.kind === lm.kind).length === 1;
   return unique ? kindLabel([lm.kind], lang) : null;
 }

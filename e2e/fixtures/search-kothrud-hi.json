@@ -1,0 +1,56 @@
+[
+ {
+  "id": "osm_n2194045720",
+  "name": "Kothrud",
+  "display": "Kothrud, Dhondiba Bhiva Sutar Path, Kothrud, Karve Nagar, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411038, India",
+  "lat": 18.5038889,
+  "lng": 73.807673,
+  "type": "railway",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [
+   "कोथरूड"
+  ],
+  "nameByLang": {
+   "local": "Kothrud",
+   "en": "Kothrud",
+   "mr": "कोथरूड"
+  }
+ },
+ {
+  "id": "osm_w815931854",
+  "name": "Kothrud Depot (PMPML)",
+  "display": "Kothrud Depot (PMPML), Bavdhan, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411001, India",
+  "lat": 18.506238,
+  "lng": 73.795125,
+  "type": "industrial",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [
+   "कोथरूड डेपो (पी.एम.पी.एम.एल.)"
+  ],
+  "nameByLang": {
+   "local": "Kothrud Depot (PMPML)",
+   "mr": "कोथरूड डेपो (पी.एम.पी.एम.एल.)",
+   "en": "Kothrud Depot (PMPML)"
+  }
+ },
+ {
+  "id": "osm_w815931848",
+  "name": "Kothrud Depot",
+  "display": "Kothrud Depot, Paud Road, Kothrud, Bavdhan, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411051, India",
+  "lat": 18.5065196,
+  "lng": 73.7952473,
+  "type": "amenity",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [
+   "कोथरूड डेपो"
+  ],
+  "nameByLang": {
+   "local": "Kothrud Depot",
+   "mr": "कोथरूड डेपो",
+   "en": "Kothrud Depot"
+  }
+ }
+]

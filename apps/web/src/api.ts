@@ -1,4 +1,4 @@
-import { extractRules, getScenario } from "@pata/core";
+import { extractPlaceCandidates, extractRules, getScenario } from "@pata/core";
 import type { Extraction, Landmark, Lang, LatLng, Scenario } from "@pata/core";
 
 export interface AppConfig {
@@ -62,30 +62,40 @@ function isExtraction(x: unknown): x is Extraction {
   );
 }
 
+export interface LiveUnderstanding {
+  extraction: Extraction;
+  placeCandidates: string[];
+}
+
+/**
+ * Live understanding: /api/live/understand (village null while no place is set yet),
+ * falling back to the same client-side rules (extractRules + extractPlaceCandidates).
+ */
+export async function liveUnderstand(scenario: Scenario, text: string, lang: Lang): Promise<LiveUnderstanding> {
+  const v = scenario.village;
+  const village = v.id ? { id: v.id, name: v.display.split(",")[0], lat: v.centre.lat, lng: v.centre.lng, aliases: v.names } : null;
+  try {
+    const res = await request<{ extraction?: unknown; placeCandidates?: unknown }>(
+      "/api/live/understand",
+      { method: "POST", body: JSON.stringify({ text, lang, village, landmarks: scenario.landmarks }) },
+      15000,
+    );
+    if (isExtraction(res.extraction)) {
+      const pc = Array.isArray(res.placeCandidates) ? res.placeCandidates.filter((x): x is string => typeof x === "string") : [];
+      const extraction = village ? res.extraction : { ...res.extraction, villageId: null };
+      return { extraction, placeCandidates: pc };
+    }
+  } catch {
+    // fall through to rules
+  }
+  const extraction = extractRules(text, scenario);
+  if (!village) extraction.villageId = null;
+  return { extraction, placeCandidates: extractPlaceCandidates(text, lang) };
+}
+
 /** Server understanding, falling back to client-side rules if the server is down or invalid. */
 export async function understand(scenario: Scenario, text: string, lang: Lang): Promise<Extraction> {
-  if (scenario.live) {
-    try {
-      const v = scenario.village;
-      const res = await request<{ extraction?: unknown }>(
-        "/api/live/understand",
-        {
-          method: "POST",
-          body: JSON.stringify({
-            text,
-            lang,
-            village: { id: v.id, name: v.display.split(",")[0], lat: v.centre.lat, lng: v.centre.lng, aliases: v.names },
-            landmarks: scenario.landmarks,
-          }),
-        },
-        15000,
-      );
-      if (isExtraction(res.extraction)) return res.extraction;
-    } catch {
-      // fall through to rules
-    }
-    return extractRules(text, scenario);
-  }
+  if (scenario.live) return (await liveUnderstand(scenario, text, lang)).extraction;
   try {
     const ex = await request<unknown>("/api/understand", {
       method: "POST",
@@ -147,6 +157,10 @@ export class GeoError extends Error {
 }
 
 async function geoGet<T>(path: string, timeoutMs: number): Promise<T> {
+  return (await geoGetWithHeaders<T>(path, timeoutMs)).body;
+}
+
+async function geoGetWithHeaders<T>(path: string, timeoutMs: number): Promise<{ body: T; headers: Headers }> {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
@@ -156,7 +170,8 @@ async function geoGet<T>(path: string, timeoutMs: number): Promise<T> {
       const b = body as { error?: string; retryable?: boolean } | null;
       throw new GeoError(b?.error ?? `Request failed (${res.status})`, b?.retryable ?? true);
     }
-    return body as T;
+    if (body === null) throw new GeoError("Bad response from the map service", true);
+    return { body: body as T, headers: res.headers };
   } catch (e) {
     if (e instanceof GeoError) throw e;
     throw new GeoError(ctrl.signal.aborted ? "Timed out" : "Network error", true);
@@ -167,6 +182,11 @@ async function geoGet<T>(path: string, timeoutMs: number): Promise<T> {
 
 export const geoSearch = (q: string) => geoGet<GeoPlace[]>(`/api/geo/search?q=${encodeURIComponent(q)}`, 15000);
 export const geoLandmarks = (lat: number, lng: number) => geoGet<Landmark[]>(`/api/geo/landmarks?lat=${lat}&lng=${lng}`, 35000);
+/** Landmarks plus the partial flag (header X-Geo-Partial: 1 = fast Nominatim fallback; re-fetch later for the full set). */
+export async function geoLandmarksMeta(lat: number, lng: number): Promise<{ landmarks: Landmark[]; partial: boolean }> {
+  const { body, headers } = await geoGetWithHeaders<Landmark[]>(`/api/geo/landmarks?lat=${lat}&lng=${lng}`, 35000);
+  return { landmarks: Array.isArray(body) ? body : [], partial: headers.get("X-Geo-Partial") === "1" };
+}
 export const geoNearestHospital = (lat: number, lng: number) =>
   geoGet<{ landmark: Landmark | null }>(`/api/geo/nearest?kind=hospital&lat=${lat}&lng=${lng}`, 15000);
 

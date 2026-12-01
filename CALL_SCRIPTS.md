@@ -86,6 +86,36 @@ Confirmation also works with `ഉവ്വ്`.
 
 ---
 
+## Live mode: real places (OpenStreetMap)
+
+Open **Any place in India (live)** on Home (or `/live`). The call opens with the mic ready and **no place set**. Choose the caller language at the top (default Hindi), press **Space** and read line 1. Pata Bolo takes the place name from the speech, searches OpenStreetMap, auto-selects it ("Place: Kothrud … (heard "कोथरूड") · change"), loads the landmarks and re-scores the line. Press **P** for these lines as a teleprompter. "Set place manually" on the map is the fallback; **New place** starts a clean live call, **R** resets the transcript and keeps the place.
+
+These places have good OSM coverage. Each line was checked against the running API on 2026-12-01 (rules only, real Nominatim + Overpass):
+
+| Language | Place | # | Caller says | Console should then show |
+|---|---|---|---|---|
+| Hindi (hi) | Kothrud, Pune | 1 | मेरे पापा गिर गए हैं, कोथरूड में, मारुति मंदिर के पास वाला घर। · *Mere papa gir gaye hain, Kothrud mein, Maruti mandir ke paas wala ghar.* | Place auto-selected (Kothrud, Pune District), ~160 landmarks, 50% (Maruti Mandir resolved). Ask: which side is the house? |
+| | | 2 | मंदिर के पीछे, नीला गेट वाला घर। · *Mandir ke peeche, neela gate wala ghar.* | 80%, readback. Drag the pin to the house. |
+| | | 3 | हां, सही है। · *Haan, sahi hai.* | Caller confirmed ✓ |
+| Tamil (ta) | Mannargudi, Thiruvarur | 1 | அம்மா விழுந்துட்டாங்க, மன்னார்குடி, திருவாரூர் மாவட்டம், பஸ் ஸ்டாண்ட் பக்கத்துல வீடு. · *Amma vizhunthuttaanga, Mannargudi, Thiruvarur maavattam, bus stand pakkathula veedu.* | Place auto-selected: there are two Mannargudis (town in Thiruvarur, village in Cuddalore) and the spoken district picks the town. 50% (Mannargudi Bus Station). Without the district you get the "Which place?" chooser. |
+| | | 2 | பஸ் ஸ்டாண்ட் பின்னால, பச்சை கதவு வீடு. · *Bus stand pinnaala, pachai kadhavu veedu.* | 80%, readback. |
+| | | 3 | ஆமா, சரி. · *Aamaa, sari.* | Caller confirmed ✓ |
+| Malayalam (ml) | Kudappanakunnu, Thiruvananthapuram | 1 | എന്റെ അമ്മ വീണു, കുടപ്പനക്കുന്നിൽ, ദേവി ക്ഷേത്രത്തിന്റെ അടുത്തുള്ള വീട്. · *Ente amma veenu, Kudappanakunnil, Devi kshethrathinte aduthulla veedu.* | Place auto-selected, ~86 landmarks, 50% (Kudappanakunnu Devi Temple). |
+| | | 2 | ക്ഷേത്രത്തിന്റെ എതിരെ, മഞ്ഞ മതിലുള്ള വീട്. · *Kshethrathinte ethire, manja mathilulla veedu.* | 80%, readback. |
+| | | 3 | അതെ, ശരിയാണ്. · *Athe, sheriyaanu.* | Caller confirmed ✓ |
+| English (en) | Kothrud, Pune | 1 | My father collapsed in Kothrud, Pune, behind Maruti Mandir. | Place auto-selected ("Pune" is read as context, not as the place), 50%. |
+| | | 2 | The house with the blue gate. | 80%, readback. |
+| | | 3 | Yes, correct. | Caller confirmed ✓ |
+
+Live tips:
+
+- **Say the district** when a name is common (Rampur, Mannargudi). It picks the right one; otherwise tap it in "Which place?".
+- The first lookup of an area takes ~5-15 s (Overpass). Keep talking: turns are kept and re-scored when the landmarks arrive. Repeat lookups are instant (cached).
+- If the place is not found, a toast appears and the search box opens with the heard name. Fix the spelling and press Enter.
+- "Few mapped landmarks here" means OSM has little data for the area: ask for a bigger landmark (bus stand, school, temple, hospital, bank).
+
+---
+
 ## Tips for speaking
 
 - **Use Chrome or Edge on desktop.** The Web Speech API is missing in Firefox, and in Safari it is unreliable for Indian languages. If voice is not available, the console says "Voice needs Chrome/Edge; use typing", and the text box and **N** (scripted line) still work.

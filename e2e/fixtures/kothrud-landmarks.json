@@ -1,0 +1,728 @@
+[
+ {
+  "id": "osm_n1109153493",
+  "kind": "hospital",
+  "name": {
+   "local": "Sahyadri Hospital",
+   "en": "Sahyadri Hospital"
+  },
+  "instanceAliases": [
+   "Sahyadri Hospital"
+  ],
+  "pos": {
+   "lat": 18.5075061,
+   "lng": 73.8058341
+  }
+ },
+ {
+  "id": "osm_n9599243853",
+  "kind": "railway_station",
+  "name": {
+   "local": "Vanaz",
+   "mr": "वनाज",
+   "en": "Vanaz"
+  },
+  "instanceAliases": [
+   "Vanaz",
+   "वनाज",
+   "Vanaj"
+  ],
+  "pos": {
+   "lat": 18.5071853,
+   "lng": 73.8051948
+  }
+ },
+ {
+  "id": "osm_n13644813722",
+  "kind": "hospital",
+  "name": {
+   "local": "Dr. Arundhati kale sidhaye's Vision Eye Center",
+   "en": "Dr. Arundhati kale sidhaye's Vision Eye Center"
+  },
+  "instanceAliases": [
+   "Vision Eye Center",
+   "Dr. Arundhati kale sidhaye's Vision Eye Center"
+  ],
+  "pos": {
+   "lat": 18.508043,
+   "lng": 73.8059557
+  }
+ },
+ {
+  "id": "osm_n2870389547",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Paramhans Corner",
+   "mr": "परमहंस कॉर्नर",
+   "en": "Paramhans Corner"
+  },
+  "instanceAliases": [
+   "Paramhans Corner",
+   "परमहंस कॉर्नर",
+   "Parmahans Kornar"
+  ],
+  "pos": {
+   "lat": 18.5070168,
+   "lng": 73.8042777
+  }
+ },
+ {
+  "id": "osm_w660432949",
+  "kind": "park",
+  "name": {
+   "local": "Late Sachin Agre udyan",
+   "en": "Late Sachin Agre udyan"
+  },
+  "instanceAliases": [
+   "Late Sachin Agre udyan"
+  ],
+  "pos": {
+   "lat": 18.5062432,
+   "lng": 73.8066472
+  }
+ },
+ {
+  "id": "osm_n6199246422",
+  "kind": "bank",
+  "name": {
+   "local": "Union Bank",
+   "mr": "युनियन बँक",
+   "en": "Union Bank"
+  },
+  "instanceAliases": [
+   "Union Bank",
+   "युनियन बँक",
+   "Yuniyan Bank"
+  ],
+  "pos": {
+   "lat": 18.5071472,
+   "lng": 73.8075401
+  }
+ },
+ {
+  "id": "osm_n8257680507",
+  "kind": "hospital",
+  "name": {
+   "local": "Sathe Multispeciality Hospital",
+   "en": "Sathe Multispeciality Hospital"
+  },
+  "instanceAliases": [
+   "Sathe Multispeciality Hospital"
+  ],
+  "pos": {
+   "lat": 18.5067869,
+   "lng": 73.8037337
+  }
+ },
+ {
+  "id": "osm_n2092676651",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Vanaz Corner",
+   "mr": "वनाझ कॉर्नर",
+   "en": "Vanaz Corner"
+  },
+  "instanceAliases": [
+   "Vanaz Corner",
+   "वनाझ कॉर्नर",
+   "Vanajh Kornar"
+  ],
+  "pos": {
+   "lat": 18.5071912,
+   "lng": 73.8077089
+  }
+ },
+ {
+  "id": "osm_n10574645036",
+  "kind": "school",
+  "name": {
+   "local": "Sahyadri Internationsal School",
+   "en": "Sahyadri Internationsal School"
+  },
+  "instanceAliases": [
+   "Sahyadri Internationsal School"
+  ],
+  "pos": {
+   "lat": 18.5065954,
+   "lng": 73.8030994
+  }
+ },
+ {
+  "id": "osm_n7063005101",
+  "kind": "hospital",
+  "name": {
+   "local": "Suryaprabha Nursing Home",
+   "en": "Suryaprabha Nursing Home"
+  },
+  "instanceAliases": [
+   "Suryaprabha Nursing Home"
+  ],
+  "pos": {
+   "lat": 18.5073684,
+   "lng": 73.8083558
+  }
+ },
+ {
+  "id": "osm_n10574633157",
+  "kind": "school",
+  "name": {
+   "local": "Annasaheb Patil School",
+   "en": "Annasaheb Patil School"
+  },
+  "instanceAliases": [
+   "Annasaheb Patil School"
+  ],
+  "pos": {
+   "lat": 18.5064329,
+   "lng": 73.8028899
+  }
+ },
+ {
+  "id": "osm_n11830258530",
+  "kind": "fuel_station",
+  "name": {
+   "local": "MNGL",
+   "en": "MNGL"
+  },
+  "instanceAliases": [
+   "MNGL"
+  ],
+  "pos": {
+   "lat": 18.5071052,
+   "lng": 73.8025696
+  }
+ },
+ {
+  "id": "osm_n1109210921",
+  "kind": "bus_stand",
+  "name": {
+   "local": "State Transport Bus stop",
+   "en": "State Transport Bus stop"
+  },
+  "instanceAliases": [
+   "State Transport Bus stop"
+  ],
+  "pos": {
+   "lat": 18.5068404,
+   "lng": 73.8025744
+  }
+ },
+ {
+  "id": "osm_n11786140865",
+  "kind": "police",
+  "name": {
+   "local": "Kothrud Police Station",
+   "en": "Kothrud Police Station"
+  },
+  "instanceAliases": [
+   "Kothrud Police Station"
+  ],
+  "pos": {
+   "lat": 18.506629,
+   "lng": 73.8024748
+  }
+ },
+ {
+  "id": "osm_n2864314888",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Vivekanand Society",
+   "mr": "विवेकानंद सोसायटी",
+   "en": "Vivekanand Society"
+  },
+  "instanceAliases": [
+   "Vivekanand Society",
+   "विवेकानंद सोसायटी",
+   "Vivekanand Sosayti"
+  ],
+  "pos": {
+   "lat": 18.5040593,
+   "lng": 73.8054527
+  }
+ },
+ {
+  "id": "osm_n2870389550",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Shastrinagar",
+   "mr": "शास्त्रीनगर",
+   "en": "Shastrinagar"
+  },
+  "instanceAliases": [
+   "Shastrinagar",
+   "शास्त्रीनगर",
+   "Shastringar"
+  ],
+  "pos": {
+   "lat": 18.5043491,
+   "lng": 73.8039771
+  }
+ },
+ {
+  "id": "osm_w259865798",
+  "kind": "park",
+  "name": {
+   "local": "Vrunda-Kerur garden",
+   "en": "Vrunda-Kerur garden"
+  },
+  "instanceAliases": [
+   "Vrunda-Kerur garden"
+  ],
+  "pos": {
+   "lat": 18.5094747,
+   "lng": 73.8030333
+  }
+ },
+ {
+  "id": "osm_n7069814051",
+  "kind": "hospital",
+  "name": {
+   "local": "Kulkarni Endo Surgery Institute and Reconstructive Urology Centre",
+   "en": "Kulkarni Endo Surgery Institute and Reconstructive Urology Centre"
+  },
+  "instanceAliases": [
+   "Kulkarni Endo Surgery Institute and Reconstructive Urology Centre"
+  ],
+  "pos": {
+   "lat": 18.5097841,
+   "lng": 73.8029893
+  }
+ },
+ {
+  "id": "osm_n1109153495",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Pratik Nagar",
+   "mr": "प्रतीक नगर",
+   "en": "Pratik Nagar"
+  },
+  "instanceAliases": [
+   "Pratik Nagar",
+   "प्रतीक नगर"
+  ],
+  "pos": {
+   "lat": 18.5081499,
+   "lng": 73.8093982
+  }
+ },
+ {
+  "id": "osm_n2653326371",
+  "kind": "temple",
+  "name": {
+   "local": "Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal",
+   "en": "Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal"
+  },
+  "instanceAliases": [
+   "Ramkrishna Paramhansnagar Sarvajanik Ganeshotsav Mandal"
+  ],
+  "pos": {
+   "lat": 18.5103466,
+   "lng": 73.8032578
+  }
+ },
+ {
+  "id": "osm_n2194045720",
+  "kind": "railway_station",
+  "name": {
+   "local": "Kothrud",
+   "en": "Kothrud",
+   "mr": "कोथरूड"
+  },
+  "instanceAliases": [
+   "Kothrud",
+   "कोथरूड"
+  ],
+  "pos": {
+   "lat": 18.5038889,
+   "lng": 73.807673
+  }
+ },
+ {
+  "id": "osm_n2864314880",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Shivtirth Nagar",
+   "mr": "शिवतीर्थ नगर",
+   "en": "Shivtirth Nagar"
+  },
+  "instanceAliases": [
+   "Shivtirth Nagar",
+   "शिवतीर्थ नगर"
+  ],
+  "pos": {
+   "lat": 18.5083378,
+   "lng": 73.8097254
+  }
+ },
+ {
+  "id": "osm_w279403631",
+  "kind": "hospital",
+  "name": {
+   "local": "PMC - Late. Jayabai Nanasaheb Sutar Maternity Home",
+   "mr": "सुतार दवाखाना",
+   "en": "PMC - Late. Jayabai Nanasaheb Sutar Maternity Home"
+  },
+  "instanceAliases": [
+   "PMC - Late. Jayabai Nanasaheb Sutar Maternity Home",
+   "सुतार दवाखाना",
+   "Sutar Davakhana"
+  ],
+  "pos": {
+   "lat": 18.5036257,
+   "lng": 73.8076976
+  }
+ },
+ {
+  "id": "osm_w259865842",
+  "kind": "park",
+  "name": {
+   "local": "Rajpath Society ground",
+   "en": "Rajpath Society ground"
+  },
+  "instanceAliases": [
+   "Rajpath Society ground"
+  ],
+  "pos": {
+   "lat": 18.5096762,
+   "lng": 73.801749
+  }
+ },
+ {
+  "id": "osm_n1599563283",
+  "kind": "temple",
+  "name": {
+   "local": "Ganesh Temple",
+   "en": "Ganesh Temple"
+  },
+  "instanceAliases": [
+   "Ganesh Temple"
+  ],
+  "pos": {
+   "lat": 18.5102723,
+   "lng": 73.8091406
+  }
+ },
+ {
+  "id": "osm_n2653323526",
+  "kind": "temple",
+  "name": {
+   "local": "Vithoba Temple",
+   "en": "Vithoba Temple"
+  },
+  "instanceAliases": [
+   "Vithoba Temple"
+  ],
+  "pos": {
+   "lat": 18.5097638,
+   "lng": 73.8016254
+  }
+ },
+ {
+  "id": "osm_n2192111452",
+  "kind": "pharmacy",
+  "name": {
+   "local": "Vasu Medicals",
+   "mr": "वसु मेडिकल्स",
+   "en": "Vasu Medicals"
+  },
+  "instanceAliases": [
+   "Vasu Medicals",
+   "वसु मेडिकल्स",
+   "Vasu Medikals"
+  ],
+  "pos": {
+   "lat": 18.502253,
+   "lng": 73.8047919
+  }
+ },
+ {
+  "id": "osm_w259866051",
+  "kind": "park",
+  "name": {
+   "local": "Shikshaknagar ground",
+   "en": "Shikshaknagar ground"
+  },
+  "instanceAliases": [
+   "Shikshaknagar ground"
+  ],
+  "pos": {
+   "lat": 18.5104445,
+   "lng": 73.8013864
+  }
+ },
+ {
+  "id": "osm_n3888908205",
+  "kind": "temple",
+  "name": {
+   "local": "Maruti Mandir",
+   "en": "Maruti Mandir"
+  },
+  "instanceAliases": [
+   "Maruti Mandir"
+  ],
+  "pos": {
+   "lat": 18.5124787,
+   "lng": 73.805967
+  }
+ },
+ {
+  "id": "osm_n1109153498",
+  "kind": "pharmacy",
+  "name": {
+   "local": "Rahul Medicals",
+   "en": "Rahul Medicals"
+  },
+  "instanceAliases": [
+   "Rahul Medicals"
+  ],
+  "pos": {
+   "lat": 18.5117315,
+   "lng": 73.8088896
+  }
+ },
+ {
+  "id": "osm_n2870389534",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Kachra Depot",
+   "mr": "कचरा डेपो",
+   "en": "Kachra Depot"
+  },
+  "instanceAliases": [
+   "Kachra Depot",
+   "कचरा डेपो",
+   "Kachra Depo"
+  ],
+  "pos": {
+   "lat": 18.5075375,
+   "lng": 73.7998674
+  }
+ },
+ {
+  "id": "osm_n10728045125",
+  "kind": "temple",
+  "name": {
+   "local": "Datta Mandir",
+   "en": "Datta Mandir"
+  },
+  "instanceAliases": [
+   "Datta Mandir"
+  ],
+  "pos": {
+   "lat": 18.5052214,
+   "lng": 73.8110841
+  }
+ },
+ {
+  "id": "osm_n7651453386",
+  "kind": "hospital",
+  "name": {
+   "local": "City Hospital",
+   "en": "City Hospital"
+  },
+  "instanceAliases": [
+   "City Hospital"
+  ],
+  "pos": {
+   "lat": 18.5071504,
+   "lng": 73.7997343
+  }
+ },
+ {
+  "id": "osm_n8278597302",
+  "kind": "hospital",
+  "name": {
+   "local": "Grace Skin & Hair Transplant Center",
+   "en": "Grace Skin & Hair Transplant Center"
+  },
+  "instanceAliases": [
+   "Grace Skin & Hair Transplant Center"
+  ],
+  "pos": {
+   "lat": 18.5022041,
+   "lng": 73.8092322
+  }
+ },
+ {
+  "id": "osm_n6111357579",
+  "kind": "bank",
+  "name": {
+   "local": "SVC Bank",
+   "mr": "एस्व्हीसी बँक",
+   "en": "SVC Bank"
+  },
+  "instanceAliases": [
+   "SVC Bank",
+   "एस्व्हीसी बँक",
+   "Esvhisi Bank"
+  ],
+  "pos": {
+   "lat": 18.5022763,
+   "lng": 73.8018528
+  }
+ },
+ {
+  "id": "osm_w208958214",
+  "kind": "school",
+  "name": {
+   "local": "Paranjape Nursery School",
+   "en": "Paranjape Nursery School"
+  },
+  "instanceAliases": [
+   "Paranjape Nursery School"
+  ],
+  "pos": {
+   "lat": 18.5016419,
+   "lng": 73.8086122
+  }
+ },
+ {
+  "id": "osm_n7052802695",
+  "kind": "hospital",
+  "name": {
+   "local": "Sunny Nursing Home",
+   "en": "Sunny Nursing Home"
+  },
+  "instanceAliases": [
+   "Sunny Nursing Home"
+  ],
+  "pos": {
+   "lat": 18.5121794,
+   "lng": 73.8102467
+  }
+ },
+ {
+  "id": "osm_n10574649086",
+  "kind": "school",
+  "name": {
+   "local": "Vasundhara Secondary School",
+   "en": "Vasundhara Secondary School"
+  },
+  "instanceAliases": [
+   "Vasundhara Secondary School"
+  ],
+  "pos": {
+   "lat": 18.5065799,
+   "lng": 73.798735
+  }
+ },
+ {
+  "id": "osm_n2864314853",
+  "kind": "bus_stand",
+  "name": {
+   "local": "Jay Bhavani Nagar",
+   "mr": "जय भवानी नगर",
+   "en": "Jay Bhavani Nagar"
+  },
+  "instanceAliases": [
+   "Jay Bhavani Nagar",
+   "जय भवानी नगर"
+  ],
+  "pos": {
+   "lat": 18.5093847,
+   "lng": 73.8125209
+  }
+ },
+ {
+  "id": "osm_w344063818",
+  "kind": "park",
+  "name": {
+   "local": "Nilu Phule Udyan",
+   "mr": "निळू फुले उद्यान",
+   "en": "Nilu Phule Udyan"
+  },
+  "instanceAliases": [
+   "Nilu Phule Udyan",
+   "Q455343",
+   "निळू फुले उद्यान"
+  ],
+  "pos": {
+   "lat": 18.5049944,
+   "lng": 73.8125796
+  }
+ },
+ {
+  "id": "osm_n6111357576",
+  "kind": "bank",
+  "name": {
+   "local": "The Yavatmal Urban Co-op Bank Ltd",
+   "mr": "द यवतमाळ अर्बन को-ऑप बँक लि",
+   "en": "The Yavatmal Urban Co-op Bank Ltd"
+  },
+  "instanceAliases": [
+   "The Yavatmal Urban Co-op Bank Ltd",
+   "द यवतमाळ अर्बन को-ऑप बँक लि",
+   "Da Yavtamal Arban Koop Bank Li"
+  ],
+  "pos": {
+   "lat": 18.5030788,
+   "lng": 73.7997848
+  }
+ },
+ {
+  "id": "osm_n6111357577",
+  "kind": "community_centre",
+  "name": {
+   "local": "Rajlakshmi-Kaladarshan Hall",
+   "mr": "राजलक्ष्मी-कलादर्शन हॉल",
+   "en": "Rajlakshmi-Kaladarshan Hall"
+  },
+  "instanceAliases": [
+   "Rajlakshmi-Kaladarshan Hall",
+   "राजलक्ष्मी-कलादर्शन हॉल",
+   "Rajlakshmikaladarshan Hol"
+  ],
+  "pos": {
+   "lat": 18.5031284,
+   "lng": 73.7997124
+  }
+ },
+ {
+  "id": "osm_n7043489278",
+  "kind": "hospital",
+  "name": {
+   "local": "Argade Infertility and Endoscopic Surgery and Icu Center",
+   "en": "Argade Infertility and Endoscopic Surgery and Icu Center"
+  },
+  "instanceAliases": [
+   "Argade Infertility and Endoscopic Surgery and Icu Center"
+  ],
+  "pos": {
+   "lat": 18.5017523,
+   "lng": 73.8102353
+  }
+ },
+ {
+  "id": "osm_n1109153494",
+  "kind": "hospital",
+  "name": {
+   "local": "Krishna Hospital, Pune",
+   "en": "Krishna Hospital, Pune"
+  },
+  "instanceAliases": [
+   "Krishna Hospital, Pune"
+  ],
+  "pos": {
+   "lat": 18.5092055,
+   "lng": 73.8128199
+  }
+ },
+ {
+  "id": "osm_n6111357575",
+  "kind": "bank",
+  "name": {
+   "local": "The Malkapur Urban Co-op Bank Ltd",
+   "mr": "द मलकापुर अर्बन को-ऑप बँक लि",
+   "en": "The Malkapur Urban Co-op Bank Ltd"
+  },
+  "instanceAliases": [
+   "The Malkapur Urban Co-op Bank Ltd",
+   "द मलकापुर अर्बन को-ऑप बँक लि",
+   "Da Malkapur Arban Koop Bank Li"
+  ],
+  "pos": {
+   "lat": 18.5031017,
+   "lng": 73.7996238
+  }
+ }
+]

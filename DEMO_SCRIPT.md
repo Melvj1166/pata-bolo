@@ -78,23 +78,22 @@ Before you record: run `docker compose up --build -d`, make sure Ollama is runni
 
 ## 2:40 – 3:20 | Live mode: a real place in India
 
-*(Warm this up first: open Kothrud, Pune once before recording so the landmark lookup is cached. The first load can take 7–22 seconds. Pick a city or a well-mapped area, not a remote village.)*
+*(Warm this up first: do one full practice run of Kothrud, Pune before recording so the landmark lookup is cached. The first load can take 5–20 seconds. Kothrud is also bundled as offline backup data, so it still loads if the OpenStreetMap servers are down. Stick to a city or a well-mapped area, not a remote village.)*
 
-**[SCREEN]** Home page, click **"Any place in India (live)"**. Type "Kothrud Pune" in the search box and pick the result.
+**[SCREEN]** Home page, click **"Any place in India (live)"**. The call opens with the mic ready and no place set. Press **Space** and say:
+1. *"मेरे पापा गिर गए हैं, कोथरूड में, मारुति मंदिर के पास वाला घर।"*
 
-> "Everything so far used fictional villages. This is live mode, for any real place in India. The call-taker picks the place, and Pata Bolo pulls the real landmarks around it from OpenStreetMap."
+> "Everything so far used fictional villages. This is live mode, for any real place in India. I haven't picked a place. I just speak, and Pata Bolo takes the place name from what the caller said."
 
-**[SCREEN]** The loading message, then the console with real landmarks on the map. Speak, one line at a time, pausing a few seconds between lines:
-1. *"मैं कोथरूड से बोल रहा हूँ, जल्दी एम्बुलेंस भेजो"* (20%)
-2. *"मंदिर के पास"* (35%, question card: "There are 13 temples in Kothrud. Is it Ganesh Temple or Vithoba Temple?")
-3. *"विठोबा मंदिर के पास"* (50%, resolved to Vithoba Temple)
-4. *"नीला गेट वाला घर है"* (80%, readback)
+**[SCREEN]** The chip "Place: Kothrud, Pune District (heard "कोथरूड")" appears, landmarks load from OpenStreetMap, and the first line is re-scored: about **50%**, Maruti Mandir resolved. Keep talking while it loads. Then speak:
+2. *"मंदिर के पीछे, नीला गेट वाला घर।"* (80%, readback)
+3. *"हां, सही है।"* (Caller confirmed ✓)
 
-> "There are thirteen temples here. It asks which one, using the real names nearby. The caller names Vithoba Mandir, and the circle shrinks. Houses are not on any map, so the pin sits on the landmark, and the call-taker drags it to the house before dispatch. A human always makes the final call."
+> "It found Kothrud in Pune, pulled the real landmarks around it, and resolved the temple. Houses aren't on any map, so the pin sits on the landmark and the call-taker drags it to the house before dispatch. A human always makes the final call."
 
 **[SCREEN]** Drag the pin a little, click **Confirm & Dispatch**.
 
-*(If the lookup fails or is slow on camera, cut that take. Do not show a loading spinner for more than a few seconds.)*
+*(If the lookup is slow on camera, cut that take. Say the district when a place name is common, for example "Mannargudi, Thiruvarur district". Press **P** for the live teleprompter lines.)*
 
 ## 3:20 – 3:35 | Three languages, and memory
 

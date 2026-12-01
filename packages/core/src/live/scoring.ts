@@ -1,9 +1,16 @@
-import type { CallState, Extraction, LandmarkKind, LatLng, Scenario } from "../types";
-import { haversineKm } from "../geo";
-import { KIND_TIER } from "../seed/liveLexicon";
+import type { CallState, Extraction, Landmark, LandmarkKind, LatLng, Scenario } from "../types";
+import { haversineKm, landmarkDistanceM } from "../geo";
+import { KIND_TIER, REFERENCE_ONLY_KINDS } from "../seed/liveLexicon";
 
 const NEAR_M = 300;
 const withinM = (a: LatLng, b: LatLng, m: number): boolean => haversineKm(a, b) * 1000 <= m;
+const refOnly = (k: LandmarkKind): boolean => REFERENCE_ONLY_KINDS.includes(k);
+/**
+ * "Near" a reference landmark: 300 m, but 1000 m from a locality node (a settlement's
+ * point stands for the whole hamlet) and 150 m from a road's line.
+ */
+const nearRef = (p: LatLng, ref: Landmark): boolean =>
+  ref.kind === "locality" ? withinM(p, ref.pos, 1000) : ref.kind === "road" ? landmarkDistanceM(p, ref) <= 150 : withinM(p, ref.pos, NEAR_M);
 const tierOf = (kinds: LandmarkKind[]): number => Math.min(...kinds.map((k) => KIND_TIER[k] ?? 9));
 
 /**
@@ -35,7 +42,8 @@ export function applyLiveTurn(state: CallState, ex: Extraction, sc: Scenario, no
     if (!groups.some((g) => g.kinds.includes(k))) groups.push({ kinds: [k], pos: 1e6 });
   }
   const headLast = sc.lang !== "en";
-  const top = [...groups].sort((a, b) => tierOf(a.kinds) - tierOf(b.kinds) || (headLast ? b.pos - a.pos : a.pos - b.pos))[0];
+  // Reference-only kinds (locality, road) never become the anchor; they only narrow it.
+  const top = [...groups].filter((g) => g.kinds.some((k) => !refOnly(k))).sort((a, b) => tierOf(a.kinds) - tierOf(b.kinds) || (headLast ? b.pos - a.pos : a.pos - b.pos))[0];
 
   // Anchor group.
   let anchorKinds: LandmarkKind[] | null = state.anchorKinds?.length ? state.anchorKinds : null;
@@ -63,8 +71,8 @@ export function applyLiveTurn(state: CallState, ex: Extraction, sc: Scenario, no
   const narrow = (cands: string[], refs: string[][]): string[] => {
     let c = cands;
     for (const rs of refs) {
-      const pts = rs.map((id) => byId.get(id)!.pos);
-      const f = c.filter((id) => pts.some((p) => withinM(byId.get(id)!.pos, p, NEAR_M)));
+      const refs = rs.map((id) => byId.get(id)!);
+      const f = c.filter((id) => refs.some((r) => nearRef(byId.get(id)!.pos, r)));
       if (f.length > 0) c = f;
     }
     return c;
@@ -96,7 +104,8 @@ export function applyLiveTurn(state: CallState, ex: Extraction, sc: Scenario, no
   let relationBonus = state.relationBonus;
   if (!relationBonus && resolvedNow !== null && resolvedNow !== state.anchorResolvedId && ex.relations.length > 0) {
     const a = byId.get(resolvedNow)!.pos;
-    relationBonus = [...singleRefs, ...kindRefs].some((rs) => rs.some((id) => id !== resolvedNow && withinM(byId.get(id)!.pos, a, NEAR_M)));
+    // Reference-only kinds never earn the bonus (kept confidence-neutral).
+    relationBonus = [...singleRefs, ...kindRefs].some((rs) => rs.some((id) => id !== resolvedNow && !refOnly(byId.get(id)!.kind) && withinM(byId.get(id)!.pos, a, NEAR_M)));
   }
 
   const villageFound = state.villageFound || ex.villageId !== null;

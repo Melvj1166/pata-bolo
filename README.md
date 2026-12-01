@@ -54,4 +54,4 @@ npx --prefix e2e playwright install chromium   # once
 npm run e2e                                    # E2E_BASE_URL defaults to http://localhost:8080
 ```
 
-Set `E2E_CHROMIUM_PATH` to use an existing Chromium binary instead of the downloaded one. Tests reset memory via `DELETE /api/memory`.
+Set `E2E_CHROMIUM_PATH` to use an existing Chromium binary instead of the downloaded one. Tests reset memory via `DELETE /api/memory`. Live-mode tests (`e2e/tests/live.spec.ts`) mock `/api/geo/*` with fixtures in `e2e/fixtures/` and run offline; `E2E_LIVE_NET=1 npm run e2e -- -g "real internet"` also runs the live practice lines against real OpenStreetMap.

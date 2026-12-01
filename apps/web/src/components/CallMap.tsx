@@ -18,6 +18,10 @@ function FlyController({ scenario, villageFound, estimate }: { scenario: Scenari
   const map = useMap();
   const flown = useRef(false);
   const settled = useRef(false);
+  // Live mode rebuilds the scenario when landmarks arrive; only a new place should fly the map again.
+  const latest = useRef(scenario);
+  latest.current = scenario;
+  const placeKey = `${scenario.village.id}|${scenario.village.centre.lat}|${scenario.village.centre.lng}`;
 
   useEffect(() => {
     const timers: number[] = [];
@@ -29,6 +33,7 @@ function FlyController({ scenario, villageFound, estimate }: { scenario: Scenari
     }
     if (flown.current) return;
     flown.current = true;
+    const scenario = latest.current;
     const centre = L.latLng(scenario.village.centre.lat, scenario.village.centre.lng);
     const flyIn = () => {
       map.flyTo(centre, 16, { duration: 2 });
@@ -45,7 +50,7 @@ function FlyController({ scenario, villageFound, estimate }: { scenario: Scenari
       timers.forEach((t) => clearTimeout(t));
       flown.current = false; // allow a re-run (e.g. React StrictMode double effects)
     };
-  }, [map, villageFound, scenario]);
+  }, [map, villageFound, placeKey]);
 
   // Keep the estimate in view once settled in the village.
   useEffect(() => {

@@ -6,7 +6,7 @@
   "workspaces": ["apps/*", "packages/*"],
   "scripts": {
     "build": "npm run build -w @pata/core && npm run build -w @pata/server && npm run build -w @pata/web",
-    "test": "npm test -w @pata/core",
+    "test": "npm test -w @pata/core && npm test -w @pata/web",
     "dev": "npm run build -w @pata/core && concurrently -k -n server,web \"npm run dev -w @pata/server\" \"npm run dev -w @pata/web\"",
     "start": "node apps/server/dist/index.js",
     "lint": "npm run lint -w @pata/core && npm run lint -w @pata/server && npm run lint -w @pata/web",

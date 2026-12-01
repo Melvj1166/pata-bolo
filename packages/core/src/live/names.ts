@@ -3,7 +3,7 @@ import { normalize, tokenize } from "../normalize";
 import { similarity } from "../match";
 import { skeleton } from "../translit";
 import { KIND_WORDS, RELATION_WORDS, YES_WORDS } from "../seed/lexicon";
-import { GENERIC_NAME_WORDS, LIVE_KIND_WORDS } from "../seed/liveLexicon";
+import { GENERIC_NAME_WORDS, LIVE_KIND_WORDS, REFERENCE_ONLY_KINDS } from "../seed/liveLexicon";
 
 let genericSet: Set<string> | null = null;
 let genericLong: string[] = [];
@@ -11,15 +11,20 @@ let genericLong: string[] = [];
 function generics(): Set<string> {
   if (genericSet) return genericSet;
   const words = [...GENERIC_NAME_WORDS, "india", "indian", "temple", "s"];
+  // Locality/road words ("nagar", "sadak") are generic only as whole words: as a
+  // prefix "nakar" would swallow "Nagarjuna", "Nagaraj".
+  const exactOnly: string[] = [];
   for (const table of [KIND_WORDS, LIVE_KIND_WORDS]) {
     for (const byKind of Object.values(table)) {
-      for (const list of Object.values(byKind)) words.push(...(list ?? []));
+      for (const [kind, list] of Object.entries(byKind)) {
+        (REFERENCE_ONLY_KINDS.includes(kind as never) ? exactOnly : words).push(...(list ?? []));
+      }
     }
   }
-  genericSet = new Set<string>();
-  for (const w of words) for (const t of tokenize(normalize(w))) genericSet.add(skeleton(t));
-  genericSet.delete("");
-  genericLong = [...genericSet].filter((g) => g.length >= 5);
+  const keysOf = (ws: string[]) => ws.flatMap((w) => tokenize(normalize(w))).map(skeleton).filter(Boolean);
+  const prefixable = new Set(keysOf(words));
+  genericSet = new Set([...prefixable, ...keysOf(exactOnly)]);
+  genericLong = [...prefixable].filter((g) => g.length >= 5);
   return genericSet;
 }
 
@@ -66,11 +71,15 @@ const cache = new WeakMap<Landmark, string[][]>();
 export function landmarkKeySets(lm: Landmark): string[][] {
   const hit = cache.get(lm);
   if (hit) return hit;
+  // A synthesised name ("Temple near Rampur") is a description, not a name anyone says.
+  if (lm.synthetic) return [];
   const variants = [...Object.values(lm.name), ...lm.instanceAliases];
   const seen = new Set<string>();
   const sets: string[][] = [];
   for (const v of variants) {
-    const keys = distinctiveKeys(v);
+    // Never match on a tiny key (< 3 letters, "se" of "Jay") or a yes/no word ("सही", "sari"):
+    // "Jay Bhavani Nagar" is then not matchable by name at all, only by kind.
+    const keys = distinctiveKeys(v).filter((k) => k.length >= 3 && !answerKeys().has(k));
     const sig = keys.join(" ");
     if (keys.length === 0 || seen.has(sig)) continue;
     seen.add(sig);
@@ -78,6 +87,16 @@ export function landmarkKeySets(lm: Landmark): string[][] {
   }
   cache.set(lm, sets);
   return sets;
+}
+
+let answerSet: Set<string> | null = null;
+/** Skeletons of yes/no words ("haan", "सही", "சரி", "ശരി", "nahi"...). */
+function answerKeys(): Set<string> {
+  if (!answerSet) {
+    const no = ["nahi", "nahin", "नहीं", "नही", "na", "illa", "இல்ல", "இல்லை", "alla", "illa", "അല്ല", "ഇല്ല", "no"];
+    answerSet = new Set([...YES_WORDS, ...no].flatMap((w) => tokenize(normalize(w))).map(skeleton).filter(Boolean));
+  }
+  return answerSet;
 }
 
 // Skeletons of short Indian-language suffixes allowed after a 3-letter name key

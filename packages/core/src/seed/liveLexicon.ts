@@ -37,6 +37,8 @@ export const LIVE_KIND_WORDS: Record<Lang, Partial<Record<LandmarkKind, string[]
     townhall: ["panchayat", "पंचायत", "panchayat bhavan", "पंचायत भवन"],
     cinema: ["cinema", "सिनेमा", "talkies", "टॉकीज़", "टॉकीज"],
     park: ["park", "पार्क"],
+    road: ["main road", "मेन रोड", "मेन सड़क", "sadak", "सड़क", "सड़क", "highway", "हाईवे", "हाइवे", "rajmarg", "राजमार्ग"],
+    locality: ["gaon", "gaanv", "गाँव", "गांव", "gram", "ग्राम", "nagar", "नगर", "colony", "कॉलोनी", "कालोनी", "mohalla", "मोहल्ला", "tola", "टोला", "basti", "बस्ती"],
   },
   ta: {
     temple: ["kovil", "koil", "கோவில்", "கோயில்", "கோவில", "கோயில", "ஆலயம்", "aalayam"],
@@ -66,6 +68,8 @@ export const LIVE_KIND_WORDS: Record<Lang, Partial<Record<LandmarkKind, string[]
     townhall: ["panchayat", "பஞ்சாயத்து", "panchayathu"],
     cinema: ["theatre", "தியேட்டர்", "cinema"],
     park: ["park", "பார்க்", "பூங்கா", "poonga"],
+    road: ["main road", "மெயின் ரோடு", "மெயின் ரோட்", "salai", "சாலை", "highway", "ஹைவே", "நெடுஞ்சாலை"],
+    locality: ["theru", "தெரு", "கிராமம்", "gramam", "நகர்", "colony", "காலனி", "ஊர்"],
   },
   ml: {
     temple: ["kshethram", "ക്ഷേത്രം", "ക്ഷേത്ര", "ambalam", "അമ്പലം", "അമ്പല", "kavu", "കാവ്"],
@@ -94,6 +98,8 @@ export const LIVE_KIND_WORDS: Record<Lang, Partial<Record<LandmarkKind, string[]
     townhall: ["panchayath", "panchayat", "പഞ്ചായത്ത്"],
     cinema: ["theatre", "തിയേറ്റർ", "cinema"],
     park: ["park", "പാർക്ക്"],
+    road: ["main road", "മെയിൻ റോഡ്", "highway", "ഹൈവേ", "ദേശീയപാത"],
+    locality: ["ഗ്രാമം", "gramam", "nagar", "നഗർ", "colony", "കോളനി", "ദേശം", "desam"],
   },
   en: {
     mosque: ["mosque", "masjid", "dargah"],
@@ -115,8 +121,20 @@ export const LIVE_KIND_WORDS: Record<Lang, Partial<Record<LandmarkKind, string[]
     townhall: ["panchayat office", "panchayat", "town hall"],
     cinema: ["cinema", "theatre", "theater"],
     park: ["park"],
+    road: ["main road", "highway", "national highway", "state highway"],
+    locality: ["village", "colony", "nagar", "mohalla", "hamlet", "locality", "basti"],
   },
 };
+
+/**
+ * Reference-only kinds: never chosen as the anchor and never earn the relation
+ * bonus, so they cannot raise confidence by themselves. A NAMED one ("Bhagwanpur
+ * Tola", "Gandhi Road") narrows the anchor candidates like any other heard landmark
+ * (locality within 1000 m of its node, road within 150 m of its line). Locality kind
+ * words ("gaon", "nagar"...) usually describe the caller's own village, so they are
+ * only consumed (and ignored inside names), never reported as a mentioned kind.
+ */
+export const REFERENCE_ONLY_KINDS: LandmarkKind[] = ["locality", "road"];
 
 /** House descriptors. A feature needs colour+part, colour+residence, or strong part+residence. */
 export const HOUSE_WORDS: { residence: string[]; colour: string[]; part: string[]; weakPart: string[] } = {
@@ -194,6 +212,8 @@ export const KIND_LABELS: Record<LandmarkKind, { en: string; hi: [string, string
   townhall: { en: "panchayat office", hi: ["पंचायत भवन", "panchayat bhavan"], ta: ["பஞ்சாயத்து அலுவலகம்", "panchayathu aluvalagam"], ml: ["പഞ്ചായത്ത് ഓഫീസ്", "panchayath office"] },
   cinema: { en: "cinema", hi: ["सिनेमा हॉल", "cinema hall"], ta: ["தியேட்டர்", "theatre"], ml: ["തിയേറ്റർ", "theatre"] },
   park: { en: "park", hi: ["पार्क", "park"], ta: ["பூங்கா", "poonga"], ml: ["പാർക്ക്", "park"] },
+  locality: { en: "locality", hi: ["गाँव / मोहल्ला", "gaon / mohalla"], ta: ["ஊர் / தெரு", "oor / theru"], ml: ["സ്ഥലം", "sthalam"] },
+  road: { en: "main road", hi: ["मेन रोड", "main road"], ta: ["மெயின் ரோடு", "main road"], ml: ["മെയിൻ റോഡ്", "main road"] },
   rice_mill: { en: "rice mill", hi: ["राइस मिल", "rice mill"], ta: ["ரைஸ் மில்", "rice mill"], ml: ["റൈസ് മിൽ", "rice mill"] },
   residence: { en: "house", hi: ["घर", "ghar"], ta: ["வீடு", "veedu"], ml: ["വീട്", "veedu"] },
 };
@@ -208,6 +228,8 @@ export const KIND_TIER: Record<LandmarkKind, number> = {
   bank: 2, atm: 2, post_office: 2, police: 2, market: 2, townhall: 2, community_centre: 2, cinema: 2,
   pharmacy: 2, rice_mill: 2, fuel_station: 2, railway_station: 2, bus_stand: 2, park: 2,
   water_tank: 3, pond: 3, well: 3, river: 3, bridge: 3, ferry: 3, banyan: 3,
+  // Reference-only (see REFERENCE_ONLY_KINDS): never the anchor.
+  locality: 8, road: 8,
   residence: 9,
 };
 

@@ -7,10 +7,14 @@ interface Props {
   onShowNative: (v: boolean) => void;
   onReset: () => void;
   onVoiceTest: () => void;
+  /** Live mode: "Reset call (keep place)". */
+  resetLabel?: string;
+  /** Live mode: start a new live call (clears the place too). */
+  onNewPlace?: () => void;
 }
 
 /** Small popover holding the scripted-demo controls, out of the way of the live call. */
-export default function DemoTools({ canPlay, onPlayNext, showNative, onShowNative, onReset, onVoiceTest }: Props) {
+export default function DemoTools({ canPlay, onPlayNext, showNative, onShowNative, onReset, onVoiceTest, resetLabel, onNewPlace }: Props) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
 
@@ -97,8 +101,22 @@ export default function DemoTools({ canPlay, onPlayNext, showNative, onShowNativ
             }}
             className={item}
           >
-            Reset call <kbd className="kbd">R</kbd>
+            {resetLabel ?? "Reset call"} <kbd className="kbd">R</kbd>
           </button>
+          {onNewPlace && (
+            <button
+              type="button"
+              role="menuitem"
+              data-testid="new-live-call"
+              onClick={() => {
+                setOpen(false);
+                onNewPlace();
+              }}
+              className={item}
+            >
+              New place (new live call)
+            </button>
+          )}
         </div>
       )}
     </div>

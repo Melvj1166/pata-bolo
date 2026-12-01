@@ -29,7 +29,10 @@ export function geoRouter(geo: GeoService): express.Router {
     const p = SearchQ.safeParse(req.query);
     if (!p.success) return void bad(res, p.error);
     try {
-      res.json(await geo.search(p.data.q));
+      const places = await geo.search(p.data.q);
+      const src = geo.lastSearchSource?.(p.data.q);
+      if (src) res.setHeader("X-Geo-Source", src);
+      res.json(places);
     } catch (e) {
       fail(res, e);
     }
@@ -41,9 +44,12 @@ export function geoRouter(geo: GeoService): express.Router {
     const radius = Math.min(5000, p.data.radius ?? DEFAULT_RADIUS);
     try {
       const lms = await geo.landmarks(p.data.lat, p.data.lng, radius);
-      const src = geo.lastLandmarkSource?.(p.data.lat, p.data.lng, radius);
+      const info = geo.lastLandmarkInfo?.(p.data.lat, p.data.lng, radius);
+      const src = info?.source ?? geo.lastLandmarkSource?.(p.data.lat, p.data.lng, radius);
       if (src) res.setHeader("X-Geo-Source", src);
-      if (src === "nominatim-fallback") res.setHeader("X-Geo-Partial", "1");
+      // Partial = a fuller set may arrive later: re-fetch after ~20 s.
+      if (info ? info.partial : src === "nominatim-fallback") res.setHeader("X-Geo-Partial", "1");
+      if (info) res.setHeader("X-Geo-Cache", info.cache);
       res.json(lms);
     } catch (e) {
       fail(res, e);

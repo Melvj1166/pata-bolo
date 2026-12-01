@@ -27,6 +27,8 @@ COPY apps/web/package.json apps/web/
 RUN npm ci --omit=dev
 COPY --from=build /app/packages/core/dist packages/core/dist
 COPY --from=build /app/apps/server/dist apps/server/dist
+# Offline geo fallback (pre-fetched OSM landmark sets), read at runtime from dist/geo/../../data.
+COPY --from=build /app/apps/server/data apps/server/data
 COPY --from=build /app/apps/web/dist apps/web/dist
 RUN mkdir -p /data && chown -R node:node /data
 USER node

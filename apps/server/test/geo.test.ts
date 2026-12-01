@@ -60,6 +60,7 @@ function svc(fetchImpl: typeof fetch, extra: Partial<Parameters<typeof createGeo
     },
     overpassUrls: ["https://op1.test/api/interpreter", "https://op2.test/api/interpreter", "https://op3.test/api/interpreter"],
     nominatimUrl: "https://nom.test/search",
+    seedFile: null,
     ...extra,
   });
   return { service, sleeps, advance: (ms: number) => (t += ms) };
@@ -150,8 +151,9 @@ describe("geo service (fetch stubbed)", () => {
     const { fetchImpl, calls } = stubFetch([status(504), boom(), json({ elements: ELEMENTS })]);
     const { service } = svc(fetchImpl);
     const lms = await service.landmarks(18.5074, 73.8077, 3000);
-    expect(lms).toHaveLength(5);
-    // Mirrors are raced in parallel (then a wider 2nd pass because < 6 landmarks came back).
+    // 5 named + 1 synthesised (the unnamed school, sparse area: see "adaptive coverage" below).
+    expect(lms.filter((l) => !l.synthetic)).toHaveLength(5);
+    // Mirrors are raced in parallel (then a wider pass because < 6 landmarks came back).
     expect(calls.slice(0, 3).map((c) => new URL(c.url).host)).toEqual(["op1.test", "op2.test", "op3.test"]);
     expect(calls[0].init.method).toBe("POST");
     expect(String(calls[0].init.body)).toContain("around%3A3000");
@@ -162,7 +164,9 @@ describe("geo service (fetch stubbed)", () => {
     expect(await service.landmarks(10, 78, 99999)).toEqual([]);
     expect(String(calls[0].init.body)).toContain("around%3A5000");
     expect(String(calls[0].init.body)).toContain("timeout%3A15");
-    expect(calls).toHaveLength(3);
+    // 1st pass: core + rest queries x 3 mirrors; empty -> one 6 km pass without op1 (cooling down after its error).
+    expect(calls).toHaveLength(10);
+    expect(calls.slice(6).every((c) => !c.url.includes("op1") && String(c.init.body).includes("around%3A6000"))).toBe(true);
   });
   it("Overpass: all mirrors fail -> 503 retryable", async () => {
     const { service } = svc(stubFetch([status(429)]).fetchImpl);
@@ -203,10 +207,10 @@ describe("geo service (fetch stubbed)", () => {
     expect(first.map((l) => l.id)).toEqual(["osm_n41"]);
     expect(service.lastLandmarkSource?.(18.5074, 73.8077, 3000)).toBe("nominatim-fallback");
     await new Promise((r) => setTimeout(r, 300));
-    expect(await service.landmarks(18.5074, 73.8077, 3000)).toHaveLength(5);
+    expect((await service.landmarks(18.5074, 73.8077, 3000)).filter((l) => !l.synthetic)).toHaveLength(5);
     expect(service.lastLandmarkSource?.(18.5074, 73.8077, 3000)).toBe("overpass");
   });
-  it("file cache survives a restart; entries expire after 7 days", async () => {
+  it("file cache survives a restart; stale after 7 days (served + refreshed), gone after 30 days", async () => {
     const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pata-geo-")), "geo-cache.json");
     const a = stubFetch([json({ elements: ELEMENTS })]);
     const one = svc(a.fetchImpl, { cacheFile: file });
@@ -214,11 +218,22 @@ describe("geo service (fetch stubbed)", () => {
     expect(fs.existsSync(file)).toBe(true);
     const b = stubFetch([json({ elements: [] })]);
     const two = svc(b.fetchImpl, { cacheFile: file });
-    expect(await two.service.landmarks(18.5074, 73.8077, 3000)).toHaveLength(5);
+    expect((await two.service.landmarks(18.5074, 73.8077, 3000)).filter((l) => !l.synthetic)).toHaveLength(5);
     expect(b.calls).toHaveLength(0);
+    expect(two.service.lastLandmarkInfo?.(18.5074, 73.8077, 3000)).toMatchObject({ source: "overpass", cache: "hit" });
+    // 7 days: the stale set is returned at once and refreshed in the background (stale-while-revalidate).
     two.advance(7 * 24 * 3600 * 1000 + 1);
-    expect(await two.service.landmarks(18.5074, 73.8077, 3000)).toEqual([]);
+    expect((await two.service.landmarks(18.5074, 73.8077, 3000)).length).toBeGreaterThan(0);
+    expect(two.service.lastLandmarkInfo?.(18.5074, 73.8077, 3000)?.cache).toBe("stale");
     expect(b.calls.length).toBeGreaterThan(0);
+    await new Promise((r) => setTimeout(r, 20));
+    expect(await two.service.landmarks(18.5074, 73.8077, 3000)).toEqual([]);
+    // 30 days: too old to serve.
+    const c = stubFetch([json({ elements: [] })]);
+    const three = svc(c.fetchImpl, { cacheFile: file });
+    three.advance(38 * 24 * 3600 * 1000); // > 30 days after the refresh written at +7 days
+    expect(await three.service.landmarks(18.5074, 73.8077, 3000)).toEqual([]);
+    expect(three.service.lastLandmarkInfo?.(18.5074, 73.8077, 3000)?.cache).toBe("miss");
   });
   it("nearest hospital within 25 km, or null", async () => {
     const els: OsmElement[] = [

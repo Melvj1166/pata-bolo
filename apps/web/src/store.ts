@@ -2,6 +2,8 @@ import { create } from "zustand";
 import { SCENARIOS, applyTurn, classifyTurn, getScenario, initialCallState, liveVillageExtraction } from "@pata/core";
 import type { CallState, Extraction, LatLng, Scenario } from "@pata/core";
 import type { AppConfig } from "./api";
+import { buildLiveScenario, freshLiveCtx } from "./live/liveScenario";
+import type { LiveCtx } from "./live/liveScenario";
 
 export type ScenarioId = Scenario["id"];
 
@@ -35,8 +37,9 @@ interface Replay {
 export function replay(scenario: Scenario, turns: DisplayTurn[], manualVillage = false): Replay {
   let state = initialCallState(scenario.id);
   const firstOk = turns.find((t) => t.kind === "ok");
-  // Live mode: the call-taker picked the village from search, so it counts (+20).
-  if (scenario.live) {
+  // Live mode: the place was chosen (spoken + auto-selected, or picked from search), so it counts (+20).
+  // The placeholder scenario before a place is known has no village id and does not count.
+  if (scenario.live && scenario.village.id) {
     state = { ...applyTurn(state, liveVillageExtraction(scenario), scenario, turns[0]?.at ?? Date.now()), turnsText: [] };
   }
   if (manualVillage && firstOk && !scenario.live) {
@@ -52,6 +55,9 @@ export function replay(scenario: Scenario, turns: DisplayTurn[], manualVillage =
     state = { ...applyTurn(state, ex, scenario, firstOk.at), turnsText: [] };
   }
   let callerConfirmed = false;
+  // Live mode before the place is known: turns are shown but not scored (no village, no landmarks);
+  // they are re-understood and replayed once the place is set.
+  if (scenario.live && !scenario.village.id) return { state, callerConfirmed };
   for (const t of turns) {
     if (t.kind === "confirm") {
       if (state.confidence >= 80) callerConfirmed = true;
@@ -71,8 +77,10 @@ interface StoreState {
   liveDisabled: boolean;
   scenarios: Scenario[];
   scenarioId: ScenarioId;
-  /** The dynamic scenario built in live mode (OSM place + landmarks). */
+  /** The dynamic scenario built in live mode (OSM place + landmarks); a placeholder before the place is known. */
   liveScenario: Scenario | null;
+  /** What the live scenario is built from (place, landmarks, language, loading status). */
+  live: LiveCtx;
   turns: DisplayTurn[];
   call: CallState;
   callerConfirmed: boolean;
@@ -90,10 +98,16 @@ interface StoreState {
   setScenarios: (s: Scenario[]) => void;
   disableLive: () => void;
   setLiveScenario: (s: Scenario | null) => void;
+  /** Start a fresh live call: no place, empty transcript, answered (the mic is ready). */
+  startLive: (lang?: LiveCtx["lang"]) => void;
+  /** Update the live context, rebuild the live scenario and replay the turns against it. */
+  setLive: (patch: Partial<LiveCtx>) => void;
+  /** Replace turn extractions (re-understood against a new scenario) and replay. */
+  reextractTurns: (updates: { id: number; ex: Extraction }[]) => void;
   scenario: () => Scenario;
   resetCall: (id?: ScenarioId) => void;
   /** Returns the turn classification so callers can react ("empty" shows a toast). */
-  addTurn: (text: string, ex: Extraction, scriptIndex: number | null) => "empty" | "confirm" | "ok";
+  addTurn: (text: string, ex: Extraction, scriptIndex: number | null, keepEmpty?: boolean) => "empty" | "confirm" | "ok";
   replaceTurn: (id: number, text: string, ex: Extraction) => void;
   advanceDemo: () => void;
   answer: () => void;
@@ -114,6 +128,7 @@ export const useStore = create<StoreState>((set, get) => ({
   scenarios: SCENARIOS,
   scenarioId: "A",
   liveScenario: null,
+  live: freshLiveCtx(),
   turns: [],
   call: initialCallState("A"),
   callerConfirmed: false,
@@ -129,6 +144,47 @@ export const useStore = create<StoreState>((set, get) => ({
   setScenarios: (scenarios) => set({ scenarios }),
   disableLive: () => set({ liveDisabled: true }),
   setLiveScenario: (liveScenario) => set({ liveScenario }),
+  startLive: (lang) => {
+    const live = freshLiveCtx(lang ?? get().live.lang);
+    const sc = buildLiveScenario(live);
+    set({
+      live,
+      liveScenario: sc,
+      scenarioId: "LIVE",
+      turns: [],
+      call: replay(sc, []).state,
+      callerConfirmed: false,
+      dispatched: false,
+      manualPin: null,
+      manualVillage: false,
+      demoIndex: 0,
+      answeredAt: Date.now(),
+    });
+  },
+  setLive: (patch) => {
+    const prev = get().live;
+    const live = { ...prev, ...patch };
+    const sc = buildLiveScenario(live);
+    const placeChanged = (prev.place?.id ?? null) !== (live.place?.id ?? null);
+    const r = replay(sc, get().turns);
+    set({
+      live,
+      liveScenario: sc,
+      call: r.state,
+      callerConfirmed: r.callerConfirmed,
+      manualPin: placeChanged ? null : get().manualPin,
+    });
+  },
+  reextractTurns: (updates) => {
+    const byId = new Map(updates.map((u) => [u.id, u.ex]));
+    const turns = get().turns.map((t) => {
+      const ex = byId.get(t.id);
+      if (!ex) return t;
+      return { ...t, ex, kind: classifyTurn(t.text, ex) === "confirm" ? ("confirm" as const) : ("ok" as const) };
+    });
+    const r = replay(get().scenario(), turns, get().manualVillage);
+    set({ turns, call: r.state, callerConfirmed: r.callerConfirmed });
+  },
   scenario: () => {
     const live = get().liveScenario;
     if (get().scenarioId === "LIVE" && live) return live;
@@ -151,8 +207,10 @@ export const useStore = create<StoreState>((set, get) => ({
     });
   },
 
-  addTurn: (text, ex, scriptIndex) => {
-    const kind = classifyTurn(text, ex);
+  addTurn: (text, ex, scriptIndex, keepEmpty = false) => {
+    let kind = classifyTurn(text, ex);
+    // Live mode before the place is known: a place-only turn ("Kothrud, Pune") is kept and re-scored later.
+    if (kind === "empty" && keepEmpty && text.trim().length >= 2) kind = "ok";
     if (kind === "empty") return kind;
     const turn: DisplayTurn = { id: nextId++, text, ex, at: Date.now(), kind, scriptIndex };
     const turns = [...get().turns, turn];

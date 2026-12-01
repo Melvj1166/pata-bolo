@@ -1,0 +1,92 @@
+[
+ {
+  "id": "osm_w1428534377",
+  "name": "Kothrud",
+  "display": "Kothrud, Karve Nagar, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411051, India",
+  "lat": 18.5072618,
+  "lng": 73.8056676,
+  "type": "residential",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "Kothrud",
+   "en": "Kothrud"
+  }
+ },
+ {
+  "id": "osm_w159306300",
+  "name": "Kothrud",
+  "display": "Kothrud, Karve Nagar, Anandnagar, Pune City Subdistrict, Pune District, Maharashtra, 411051, India",
+  "lat": 18.4984773,
+  "lng": 73.8191685,
+  "type": "residential",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "Kothrud",
+   "en": "Kothrud"
+  }
+ },
+ {
+  "id": "osm_r19586503",
+  "name": "Kothrud",
+  "display": "Kothrud, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411001, India",
+  "lat": 18.5072618,
+  "lng": 73.8056676,
+  "type": "local_authority",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "Kothrud",
+   "en": "Kothrud"
+  }
+ },
+ {
+  "id": "osm_w245590254",
+  "name": "Kothrud",
+  "display": "Kothrud, Karve Nagar, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411051, India",
+  "lat": 18.4998957,
+  "lng": 73.8188272,
+  "type": "road",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "Kothrud",
+   "en": "Kothrud"
+  }
+ },
+ {
+  "id": "osm_w359773803",
+  "name": "rahul towers",
+  "display": "rahul towers, kothrud, Rahul Tower Road, Kothrud, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411001, India",
+  "lat": 18.5107535,
+  "lng": 73.7984121,
+  "type": "building",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "rahul towers",
+   "en": "rahul towers"
+  }
+ },
+ {
+  "id": "osm_w359773900",
+  "name": "a1",
+  "display": "a1, KOTHRUD, Rahul Tower Road, Kothrud, Pune, Pune City Subdistrict, Pune District, Maharashtra, 411038, India",
+  "lat": 18.5103909,
+  "lng": 73.7982427,
+  "type": "building",
+  "state": "Maharashtra",
+  "district": "Pune District",
+  "aliases": [],
+  "nameByLang": {
+   "local": "a1",
+   "en": "a1"
+  }
+ }
+]

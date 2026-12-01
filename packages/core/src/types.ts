@@ -7,7 +7,10 @@ export type LandmarkKind =
   // Live mode (OpenStreetMap) kinds; additive, the seed scenarios never use them.
   | "mosque" | "gurudwara" | "college" | "hospital" | "pharmacy" | "bank" | "atm"
   | "post_office" | "police" | "market" | "railway_station" | "fuel_station"
-  | "well" | "bridge" | "river" | "community_centre" | "townhall" | "cinema" | "park";
+  | "well" | "bridge" | "river" | "community_centre" | "townhall" | "cinema" | "park"
+  // Reference-only live kinds (never the anchor, never a relation bonus): neighbouring
+  // settlements (OSM place=village|hamlet|suburb|...) and named major roads.
+  | "locality" | "road";
 
 export interface Landmark {
   id: string;                 // e.g. "A_hanuman"
@@ -16,6 +19,10 @@ export interface Landmark {
   instanceAliases: string[];  // words that identify THIS instance (e.g. "hanuman"), may be []
   featureAliases?: string[];  // residence only: "neela gate", "blue gate"...
   pos: LatLng;
+  /** Live only: the feature is unnamed in OSM; `name` was synthesised ("Temple near X"). Never matched by name. */
+  synthetic?: boolean;
+  /** Live only (kind "road"): simplified polylines, so "near the main road" is measured to the road, not its centre. */
+  line?: LatLng[][];
 }
 
 export interface ScriptedTurn {

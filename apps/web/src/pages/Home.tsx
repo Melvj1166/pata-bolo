@@ -229,7 +229,11 @@ export default function Home() {
             className="mt-6 flex w-full flex-col items-start rounded-2xl border border-ok/50 bg-panel p-6 text-left transition-colors duration-300 hover:border-ok hover:bg-ok/[0.06]"
           >
             <span className="text-xl font-semibold text-ok">Any place in India (live) →</span>
-            <span className="mt-2 text-muted">Search any village, town or locality and take a call with its real landmarks.</span>
+            <span className="mt-2 text-lg text-ink">Just say where the patient is.</span>
+            <span className="mt-1 text-muted">
+              The call opens with the mic ready. Speak the village, town or locality and a nearby landmark; Pata Bolo finds the
+              place and its real landmarks. You can still type the place.
+            </span>
             <span className="mt-2 text-sm text-muted/80">
               Uses OpenStreetMap data. Landmark coverage varies; rural areas may be sparse.
             </span>

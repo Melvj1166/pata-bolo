@@ -3,7 +3,7 @@ import { normalize, tokenize } from "../normalize";
 import { findAlias, findFuzzyNative, isNonLatin, similarity } from "../match";
 import { skeleton, toLatinTitle } from "../translit";
 import { KIND_WORDS, RELATION_WORDS, YES_WORDS } from "../seed/lexicon";
-import { GENERIC_NAME_WORDS, HOUSE_WORDS, LIVE_KIND_WORDS, PLACE_CUES } from "../seed/liveLexicon";
+import { GENERIC_NAME_WORDS, HOUSE_WORDS, LIVE_KIND_WORDS, PLACE_CUES, REFERENCE_ONLY_KINDS } from "../seed/liveLexicon";
 import { keyMatches, matchLandmarkNames, villageKeys } from "./names";
 
 type Relation = Extraction["relations"][number];
@@ -153,7 +153,32 @@ export function detectHouseFeature(text: string): string | null {
  * the kind words (scripted + live lexicon, caller language + English), relations
  * and house descriptors.
  */
+/** Filler that may accompany a yes-word in a pure confirmation ("हां, सही है", "yes, correct sir"). */
+const CONFIRM_FILLER = new Set(
+  ["hai", "है", "hain", "हैं", "ji", "जी", "sir", "madam", "haa", "ok", "okay", "bilkul", "बिल्कुल", "right", "ya", "yeah", "haanji", "हांजी", "हाँजी",
+    "achha", "acha", "अच्छा", "exactly", "that", "is", "its", "it's", "yes", "correct", "aamaam", "ஆமாம்", "தான்", "than", "aanu", "ആണ്", "athe"].map(normalize),
+);
+
+/**
+ * A pure confirmation turn: every token is a yes-word (or contains one, e.g. "ശരിയാണ്")
+ * or confirmation filler, and at least one yes-word is present. Checked BEFORE landmark
+ * matching so "हां, सही है" is never read as a landmark ("सही" ~ "Jay").
+ */
+export function isPureConfirmation(text: string): boolean {
+  const tokens = tokenize(normalize(text));
+  if (tokens.length === 0) return false;
+  const yes = YES_WORDS.map(normalize);
+  const isYes = (t: string) => yes.some((w) => (isNonLatin(w) ? t.includes(w) : t === w || (w.length >= 4 && t.startsWith(w))));
+  return tokens.some(isYes) && tokens.every((t) => isYes(t) || CONFIRM_FILLER.has(t));
+}
+
 export function extractLive(input: string, sc: Scenario): Extraction {
+  if (isPureConfirmation(input)) {
+    return {
+      villageId: null, kindsMentioned: [], instanceIds: [], relations: [], unclearWords: [], translationEn: null,
+      source: "rules", houseFeature: null, villageQuery: null, kindGroups: [],
+    };
+  }
   const full = normalize(input);
   const v = stripVillage(full, sc);
   const tokens = v.tokens;
@@ -167,7 +192,10 @@ export function extractLive(input: string, sc: Scenario): Extraction {
     const s = spanOf(tokens, a, consumed);
     if (!s) continue;
     for (let i = s.start; i < s.end; i++) consumed.add(i);
-    const kinds = map.get(a)!;
+    // Locality words ("gaon", "nagar", "தெரு") mostly describe the caller's own village:
+    // consumed, never a mentioned kind (named localities still match by name below).
+    const kinds = map.get(a)!.filter((k) => k !== "locality");
+    if (kinds.length === 0) continue;
     for (const k of kinds) if (!kindsMentioned.includes(k)) kindsMentioned.push(k);
     const g = groups.find((x) => x.kinds.join() === kinds.join());
     if (g) g.pos = Math.min(g.pos, s.start);
@@ -242,7 +270,12 @@ let lexTokens: Set<string> | null = null;
 function lexiconTokens(): Set<string> {
   if (lexTokens) return lexTokens;
   const all: string[] = [...GENERIC_NAME_WORDS, ...YES_WORDS, ...HOUSE_WORDS.residence, ...HOUSE_WORDS.colour, ...HOUSE_WORDS.part, ...HOUSE_WORDS.weakPart];
-  for (const t of [KIND_WORDS, LIVE_KIND_WORDS]) for (const byKind of Object.values(t)) for (const l of Object.values(byKind)) all.push(...(l ?? []));
+  // Reference-only kind words (locality/road) are left out so place candidates ("Ashok Colony", "Anna Salai") are unchanged.
+  for (const t of [KIND_WORDS, LIVE_KIND_WORDS]) {
+    for (const byKind of Object.values(t)) {
+      for (const [k, l] of Object.entries(byKind)) if (!REFERENCE_ONLY_KINDS.includes(k as LandmarkKind)) all.push(...(l ?? []));
+    }
+  }
   for (const l of Object.values(RELATION_WORDS)) all.push(...l);
   lexTokens = new Set(all.flatMap((w) => tokenize(normalize(w))));
   return lexTokens;

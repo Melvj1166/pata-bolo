@@ -12,8 +12,10 @@ import VoiceDock, { RECOG_OPTIONS } from "../components/VoiceDock";
 import type { EngineName, RecogLang } from "../components/VoiceDock";
 import VoiceTest from "../components/VoiceTest";
 import { Panel } from "../components/Layout";
-import { saveLiveMemory, saveMemory, understand } from "../api";
-import LivePlace from "./LivePlace";
+import { liveUnderstand, saveLiveMemory, saveMemory, understand } from "../api";
+import { LiveCallControls, LiveMapOverlay } from "../components/LivePanel";
+import { useLiveFlow } from "../live/useLiveFlow";
+import { PLACE_QUESTION } from "../live/placeMatch";
 import { useEffectiveEstimate, useStore } from "../store";
 import { LANG_LABEL, LANG_NAME, SPEECH_LANG, capitalise, isScenarioId, mmss } from "../labels";
 import { useBrowserSpeech } from "../voice/useBrowserSpeech";
@@ -57,11 +59,18 @@ export default function Console({ live = false }: { live?: boolean }) {
   const current = useStore((s) => s.scenarioId);
   const resetCall = useStore((s) => s.resetCall);
   const liveScenario = useStore((s) => s.liveScenario);
-  if (live || params.scenarioId === "LIVE") {
-    if (!liveScenario || current !== "LIVE") return <LivePlace />;
-    return <ConsoleInner key={liveScenario.village.id} />;
-  }
+  if (live || params.scenarioId === "LIVE") return <LiveConsole ready={!!liveScenario && current === "LIVE"} />;
   return <ScriptedConsole scenarioId={params.scenarioId} current={current} resetCall={resetCall} />;
+}
+
+/** Live mode opens straight into an answered call with the mic ready; the place comes from the caller's words. */
+function LiveConsole({ ready }: { ready: boolean }) {
+  const startLive = useStore((s) => s.startLive);
+  useEffect(() => {
+    if (!ready) startLive();
+  }, [ready, startLive]);
+  if (!ready) return null;
+  return <ConsoleInner key="LIVE" />;
 }
 
 function ScriptedConsole({
@@ -95,6 +104,7 @@ function ConsoleInner() {
   const demoIndex = useStore((s) => s.demoIndex);
   const showNative = useStore((s) => s.showNative);
   const answeredAt = useStore((s) => s.answeredAt);
+  const live = useStore((s) => s.live);
   const wisprAvailable = useStore((s) => s.config.wisprEnabled && !s.liveDisabled);
   const { addTurn, replaceTurn, advanceDemo, setShowNative, setManualPin, setDispatched, toast, resetCall, answer } =
     useStore.getState();
@@ -124,24 +134,39 @@ function ConsoleInner() {
   const now = useNow(answered && !dispatched);
 
   // Submissions are serialised so turns are applied in the order they were entered.
+  // Live re-scoring (new place / landmarks) goes through the same queue.
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const enqueue = useCallback((job: () => Promise<void>): Promise<void> => {
+    queue.current = queue.current.then(job, job);
+    return queue.current;
+  }, []);
+  const liveFlow = useLiveFlow(enqueue);
   const submitText = useCallback(
     (text: string, scriptIndex: number | null): Promise<void> => {
       const run = runId.current;
-      const job = async () => {
+      return enqueue(async () => {
         if (run !== runId.current) return;
         if (text.trim().length < 2) {
           toast(EMPTY_TOAST);
           return;
         }
-        const ex = await understand(scenario, text, scenario.lang);
+        // Always the latest scenario: in live mode it changes when the place / landmarks arrive.
+        const sc = useStore.getState().scenario();
+        if (sc.live) {
+          const und = await liveUnderstand(sc, text, sc.lang);
+          if (run !== runId.current) return;
+          const noPlace = !useStore.getState().live.place;
+          const kind = addTurn(text, und.extraction, scriptIndex, noPlace && und.placeCandidates.length > 0);
+          if (kind === "empty" && !noPlace) toast(EMPTY_TOAST);
+          if (noPlace && kind !== "confirm") liveFlow.onTurnWithoutPlace(text, sc.lang, und);
+          return;
+        }
+        const ex = await understand(sc, text, sc.lang);
         if (run !== runId.current) return; // reset while waiting
         if (addTurn(text, ex, scriptIndex) === "empty") toast(EMPTY_TOAST);
-      };
-      queue.current = queue.current.then(job, job);
-      return queue.current;
+      });
     },
-    [scenario, addTurn, toast],
+    [enqueue, addTurn, toast, liveFlow],
   );
 
   const onVoice = useCallback(
@@ -209,7 +234,18 @@ function ConsoleInner() {
     setAsked(null);
     setLastHeard("");
     resetCall();
-  }, [resetCall, browserVoice, wisprVoice]);
+    if (useStore.getState().scenario().live) {
+      // Live: Reset call keeps the place and its landmarks and stays on the call.
+      liveFlow.onReset();
+      answer();
+    }
+  }, [resetCall, browserVoice, wisprVoice, liveFlow, answer]);
+
+  /** Live: start a new live call (clears the place, landmarks and transcript). */
+  const newPlace = useCallback(() => {
+    reset();
+    liveFlow.newPlace();
+  }, [reset, liveFlow]);
 
   const openVoiceTest = useCallback(() => {
     browserVoice.cancel();
@@ -247,10 +283,11 @@ function ConsoleInner() {
 
   const editTurn = useCallback(
     async (id: number, text: string) => {
-      const ex = await understand(scenario, text, scenario.lang);
+      const sc = useStore.getState().scenario();
+      const ex = await understand(sc, text, sc.lang);
       replaceTurn(id, text, ex);
     },
-    [scenario, replaceTurn],
+    [replaceTurn],
   );
 
   // Keyboard shortcuts (ignored while typing in a field).
@@ -277,7 +314,7 @@ function ConsoleInner() {
       if (k === "n") void playNext();
       else if (k === "r") reset();
       else if (k === "d") void dispatch();
-      else if (k === "p" && !scenario.live) setPracticeOpen((o) => !o);
+      else if (k === "p") setPracticeOpen((o) => !o);
       else if (k === "escape") setPracticeOpen(false);
       else if (k === "1") navigate("/console/A");
       else if (k === "2") navigate("/console/B");
@@ -303,7 +340,7 @@ function ConsoleInner() {
 
   useEffect(() => () => void (runId.current += 1), []);
 
-  if (!answered) {
+  if (!answered && !scenario.live) {
     return <IncomingCall scenario={scenario} onAnswer={answer} voiceSupported={browserVoice.supported || wisprAvailable} />;
   }
 
@@ -311,10 +348,11 @@ function ConsoleInner() {
     <div className="console-in flex h-full min-h-[640px] flex-col gap-3 p-3">
       <CallBar
         scenario={scenario}
-        elapsed={mmss(now - answeredAt)}
+        elapsed={mmss(now - (answeredAt ?? now))}
         dispatched={dispatched}
         practiceOpen={practiceOpen}
         onPractice={() => setPracticeOpen((o) => !o)}
+        live={scenario.live ? <LiveCallControls live={live} flow={liveFlow} onNewPlace={newPlace} /> : null}
         tools={
           <DemoTools
             canPlay={demoIndex < scenario.turns.length || typing}
@@ -322,6 +360,8 @@ function ConsoleInner() {
             showNative={showNative}
             onShowNative={setShowNative}
             onReset={reset}
+            resetLabel={scenario.live ? "Reset call (keep place)" : undefined}
+            onNewPlace={scenario.live ? newPlace : undefined}
             onVoiceTest={openVoiceTest}
           />
         }
@@ -331,12 +371,13 @@ function ConsoleInner() {
         <div className="flex min-h-0 flex-col gap-3">
           <Panel className="relative min-h-0 flex-1 overflow-hidden" testId="map-panel">
             <CallMap scenario={scenario} call={call} estimate={estimate} dispatched={dispatched} onPinDrag={setManualPin} />
-            {scenario.live && (
+            {scenario.live && live.place && (
               <div className="pointer-events-none absolute right-3 top-3 z-[1000] rounded-lg bg-bg/90 px-3 py-1.5 text-sm text-amber shadow">
                 Houses are not on the map. Drag the pin to the house.
               </div>
             )}
-            {!scenario.live && <PracticeDrawer scenario={scenario} open={practiceOpen} turnsDone={turns.length} onClose={() => setPracticeOpen(false)} />}
+            {scenario.live && <LiveMapOverlay live={live} flow={liveFlow} />}
+            <PracticeDrawer scenario={scenario} open={practiceOpen} turnsDone={turns.length} onClose={() => setPracticeOpen(false)} />
           </Panel>
           <VoiceDock
             engine={voice}
@@ -388,6 +429,7 @@ function CallBar(props: {
   practiceOpen: boolean;
   onPractice: () => void;
   tools: ReactNode;
+  live?: ReactNode;
 }) {
   const { scenario } = props;
   return (
@@ -400,21 +442,30 @@ function CallBar(props: {
         </span>
       </span>
       <span className="h-5 w-px bg-line" />
-      <h2 className="truncate text-base font-semibold">{scenario.title}</h2>
-      <span className="hidden text-sm text-muted xl:inline">{LANG_LABEL[scenario.lang]}</span>
-      <span className={`hidden text-sm lg:inline ${scenario.callerGps ? "text-alert" : "text-amber"}`}>
-        {scenario.callerGps ? `Caller GPS: ${scenario.callerGpsLabel}` : "No caller GPS"}
-      </span>
-      <span className="ml-auto flex items-center gap-2">
-        {!scenario.live && <button
+      {props.live ? (
+        <>
+          <h2 className="shrink-0 text-base font-semibold">Live call</h2>
+          {props.live}
+        </>
+      ) : (
+        <>
+          <h2 className="truncate text-base font-semibold">{scenario.title}</h2>
+          <span className="hidden text-sm text-muted xl:inline">{LANG_LABEL[scenario.lang]}</span>
+          <span className={`hidden text-sm lg:inline ${scenario.callerGps ? "text-alert" : "text-amber"}`}>
+            {scenario.callerGps ? `Caller GPS: ${scenario.callerGpsLabel}` : "No caller GPS"}
+          </span>
+        </>
+      )}
+      <span className="ml-auto flex shrink-0 items-center gap-2">
+        <button
           type="button"
           data-testid="practice-toggle"
           aria-pressed={props.practiceOpen}
           onClick={props.onPractice}
           className={`btn-quiet ${props.practiceOpen ? "bg-accent/15 text-accent" : ""}`}
         >
-          Practice script <kbd className="kbd">P</kbd>
-        </button>}
+          {scenario.live ? "Practice lines" : "Practice script"} <kbd className="kbd">P</kbd>
+        </button>
         {props.tools}
       </span>
     </div>
@@ -459,7 +510,9 @@ function CallAssist(props: {
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior: "smooth" });
   }, [turns.length]);
 
-  const relations = Array.from(new Set(turns.filter((t) => t.kind === "ok").flatMap((t) => t.ex.relations)));
+  // Live mode before the place is known nothing is scored yet, so no clue chips either.
+  const unscored = !!scenario.live && !scenario.village.id;
+  const relations = unscored ? [] : Array.from(new Set(turns.filter((t) => t.kind === "ok").flatMap((t) => t.ex.relations)));
   const residence = call.residenceId ? byId.get(call.residenceId) : undefined;
   // English feature alias ("blue gate", "green door", "yellow wall") for the chip.
   const house = residence
@@ -471,6 +524,7 @@ function CallAssist(props: {
     chips.push({ key: "village", label: `Village: ${villageName}${manualVillage ? " (set by you)" : ""}`, tone: "ok" });
   // Safety net: landmarks heard but the village name was not recognised.
   const villageMissing =
+    !scenario.live &&
     !call.villageFound &&
     turns.some((t) => t.kind === "ok" && (t.ex.kindsMentioned.length > 0 || t.ex.instanceIds.length > 0));
   const anchorKindLabel = scenario.live ? (call.anchorKinds ?? []).join("/") || "landmark" : scenario.anchorKind;
@@ -481,7 +535,14 @@ function CallAssist(props: {
   if (house) chips.push({ key: "house", label: `House: ${house}`, tone: "ok" });
   if (scenario.live && call.houseFeature) chips.push({ key: "house", label: `House: ${call.houseFeature}`, tone: "ok" });
 
-  const q = call.nextQuestion
+  const livePlaceUnknown = !!scenario.live && !scenario.village.id;
+  // While the landmarks load, a landmark question ("No temple in X is on our map") would be wrong.
+  const lmLoading = useStore((s) => !!scenario.live && s.live.lmStatus === "loading");
+  const q = lmLoading
+    ? null
+    : livePlaceUnknown
+    ? PLACE_QUESTION[scenario.lang]
+    : call.nextQuestion
     ? scenario.live
       ? buildLiveQuestion(scenario, call, call.nextQuestion as "ambiguousAnchor" | "houseDirection")
       : scenario.questions[call.nextQuestion]
@@ -499,7 +560,17 @@ function CallAssist(props: {
         <ul ref={listRef} data-testid="transcript" className="-mx-2 min-h-0 flex-1 space-y-1 overflow-y-auto px-2 pb-2">
           {turns.length === 0 && (
             <li className="px-1 py-2 text-sm leading-relaxed text-muted">
-              Press <kbd className="kbd">Space</kbd> and read the caller's line aloud. Pata Bolo transcribes it here with the English meaning.
+              {scenario.live ? (
+                <>
+                  Just say where the patient is. Press <kbd className="kbd">Space</kbd> and speak the caller's words: the place (village,
+                  town or locality, ideally with the district) and a nearby landmark. Pata Bolo finds the place on the map.
+                </>
+              ) : (
+                <>
+                  Press <kbd className="kbd">Space</kbd> and read the caller's line aloud. Pata Bolo transcribes it here with the English
+                  meaning.
+                </>
+              )}
             </li>
           )}
           {turns.map((t) => (
@@ -515,15 +586,23 @@ function CallAssist(props: {
             Conflicting answer. Confirm which landmark the caller means.
           </div>
         )}
-        {q && call.nextQuestion && (
-          <div key={call.nextQuestion} data-testid="question-card" data-question={call.nextQuestion} className="turn-in">
+        {q && (call.nextQuestion || livePlaceUnknown) && (
+          <div
+            key={livePlaceUnknown ? "place" : call.nextQuestion ?? ""}
+            data-testid="question-card"
+            data-question={livePlaceUnknown ? "place" : call.nextQuestion}
+            className="turn-in"
+          >
             <SectionLabel
               right={
                 <button
                   type="button"
-                  onClick={() => setAsked(asked === call.nextQuestion ? null : call.nextQuestion)}
+                  onClick={() => {
+                    const key = livePlaceUnknown ? "place" : call.nextQuestion;
+                    setAsked(asked === key ? null : key);
+                  }}
                   className={`rounded-md px-2 py-0.5 text-xs transition-colors duration-300 ${
-                    asked === call.nextQuestion ? "bg-ok/15 text-ok" : "text-muted hover:bg-line hover:text-ink"
+                    asked === (livePlaceUnknown ? "place" : call.nextQuestion) ? "bg-ok/15 text-ok" : "text-muted hover:bg-line hover:text-ink"
                   }`}
                 >
                   Asked ✓
@@ -536,9 +615,11 @@ function CallAssist(props: {
               <p data-testid="question-native" lang={scenario.lang} className="text-[22px] leading-snug text-ink">
                 {q.native}
               </p>
-              <p data-testid="question-roman" className="mt-1.5 text-sm text-ink/70">
-                {q.roman}
-              </p>
+              {q.roman && (
+                <p data-testid="question-roman" className="mt-1.5 text-sm text-ink/70">
+                  {q.roman}
+                </p>
+              )}
               <p data-testid="question-en" className="text-sm text-muted">
                 {q.en}
               </p>

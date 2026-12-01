@@ -1,0 +1,5 @@
+[
+ {"id":"osm_n9001","kind":"temple","pos":{"lat":25.9592,"lng":85.2368},"name":{"local":"Hanuman Mandir","en":"Hanuman Mandir","hi":"हनुमान मंदिर"},"instanceAliases":["hanuman mandir","हनुमान मंदिर"]},
+ {"id":"osm_n9002","kind":"school","pos":{"lat":25.9579,"lng":85.2349},"name":{"local":"Rajkiya Madhya Vidyalaya Rampur","en":"Rajkiya Madhya Vidyalaya Rampur"},"instanceAliases":["rajkiya madhya vidyalaya rampur"]},
+ {"id":"osm_n9003","kind":"pond","pos":{"lat":25.9601,"lng":85.2340},"name":{"local":"Bada Pokhar","en":"Bada Pokhar"},"instanceAliases":["bada pokhar"]}
+]
